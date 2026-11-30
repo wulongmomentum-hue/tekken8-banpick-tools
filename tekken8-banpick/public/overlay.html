@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Tekken 8 Ban/Pick Overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+KR:wght@500;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --p1: #e8243c; --p1-dark: #5c0b16;
+    --p2: #2a7cff; --p2-dark: #0b2457;
+    --gold: #f4c542; --ink: #f2f2f2; --muted: #8b8f9a;
+    --panel: rgba(10, 12, 18, .82);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    font-family: 'Oswald', 'Noto Sans KR', sans-serif; color: var(--ink);
+    background: radial-gradient(ellipse at 50% 40%, #1d1f2b 0%, #08090d 70%);
+  }
+  body.transparent { background: transparent; }
+  body.disconnected::after { content: '● OFFLINE'; position: fixed; right: 12px; top: 8px; color: #f55; font-size: 14px; }
+
+  /* ---------- 상단 헤더 ---------- */
+  header {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 760px; height: 92px; text-align: center;
+    background: linear-gradient(180deg, #111420, #0a0b10);
+    clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%);
+    border-top: 4px solid var(--gold);
+  }
+  header .t { font-size: 30px; font-weight: 700; letter-spacing: 2px; margin-top: 10px; }
+  header .r { font-size: 20px; color: var(--gold); letter-spacing: 4px; text-transform: uppercase; }
+
+  /* ---------- 좌/우 선수 패널 ---------- */
+  .side { position: absolute; top: 40px; width: 430px; bottom: 40px; display: flex; flex-direction: column; gap: 18px; }
+  .side.p1 { left: 36px; } .side.p2 { right: 36px; }
+  .nameplate {
+    position: relative; height: 128px; padding: 18px 26px; overflow: hidden;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .p1 .nameplate { background: linear-gradient(110deg, var(--p1) 0%, var(--p1-dark) 100%); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); }
+  .p2 .nameplate { background: linear-gradient(250deg, var(--p2) 0%, var(--p2-dark) 100%); clip-path: polygon(0 0, 100% 0, 100% 100%, 8% 100%); flex-direction: row-reverse; text-align: right; }
+  .nameplate .tag { font-size: 18px; letter-spacing: 3px; opacity: .85; }
+  .nameplate .name { font-size: 46px; font-weight: 700; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 290px; }
+  .nameplate .team { font-size: 18px; opacity: .8; }
+  .nameplate .score { margin-left: auto; font-size: 72px; font-weight: 700; min-width: 60px; text-align: center; text-shadow: 0 4px 12px rgba(0,0,0,.5); }
+  .p2 .nameplate .score { margin-left: 0; margin-right: auto; }
+  .side.turn .nameplate::after {
+    content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+    animation: sweep 1.6s linear infinite;
+  }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  .group { background: var(--panel); padding: 14px 18px 18px; border-left: 4px solid var(--c); }
+  .p1 { --c: var(--p1); } .p2 { --c: var(--p2); }
+  .p2 .group { border-left: 0; border-right: 4px solid var(--c); }
+  .group h3 { font-size: 20px; letter-spacing: 6px; color: var(--muted); margin-bottom: 10px; }
+  .p2 .group h3 { text-align: right; }
+  .slots { display: flex; flex-wrap: wrap; gap: 12px; }
+  .p2 .slots { flex-direction: row-reverse; }
+
+  .slot {
+    position: relative; width: 120px; height: 150px; background: #151823; border: 2px solid #2a2e3c; overflow: hidden;
+  }
+  .slots.pick .slot { width: 186px; height: 230px; }
+  .slot.empty::before { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 48px; color: #333849; }
+  .slot.active { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 0 24px var(--c); animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { from { box-shadow: 0 0 0 2px var(--c), 0 0 8px var(--c); } to { box-shadow: 0 0 0 2px var(--c), 0 0 32px var(--c); } }
+  .slot .portrait { position: absolute; inset: 0; }
+  .slot .cname { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 20px; text-align: center;
+    background: linear-gradient(0deg, rgba(0,0,0,.9), transparent); }
+  .slots.pick .slot .cname { font-size: 28px; }
+  .slot.ban .portrait { filter: grayscale(.85) brightness(.8); }
+  .slot.ban.filled::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(45deg, transparent 46%, var(--p1) 46%, var(--p1) 54%, transparent 54%),
+                linear-gradient(-45deg, transparent 47%, var(--p1) 47%, var(--p1) 53%, transparent 53%);
+    opacity: .8;
+  }
+  .slot.fresh { animation: slam .45s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes slam { from { transform: scale(1.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .slots.ban .slot { height: 170px; }
+  .group h3 .g { color: var(--ink); margin-left: 8px; letter-spacing: 3px; }
+  .pips { display: flex; gap: 8px; margin-top: 6px; }
+  .p2 .pips { justify-content: flex-end; }
+  .pip { width: 22px; height: 22px; transform: skewX(-15deg); border: 2px solid rgba(255,255,255,.8); }
+  .pip.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 10px var(--gold); }
+  .hist { display: flex; flex-direction: column; gap: 8px; }
+  .hrow { display: flex; align-items: center; gap: 8px; }
+  .p2 .hrow { flex-direction: row-reverse; }
+  .hrow .gl { width: 70px; font-size: 18px; line-height: 1.1; }
+  .p2 .hrow .gl { text-align: right; }
+  .hrow .gl small { display: block; font-size: 14px; letter-spacing: 2px; }
+  .hrow .gl .w { color: var(--gold); } .hrow .gl .l { color: var(--muted); }
+  .mini { position: relative; width: 62px; height: 76px; border: 1px solid #2a2e3c; overflow: hidden; }
+  .mini .portrait { position: absolute; inset: 0; filter: grayscale(1) brightness(.55); }
+  .mini .portrait .initials { font-size: 24px; }
+  .mini .mn { position: absolute; left: 0; right: 0; bottom: 0; font-size: 12px; text-align: center; background: rgba(0,0,0,.8); white-space: nowrap; overflow: hidden; }
+  #turn .cnt { font-size: 20px; color: var(--muted); letter-spacing: 3px; margin-left: 10px; }
+  #turn.winner .who { color: var(--gold); }
+
+  /* ---------- 초상화(이미지/대체 텍스트) ---------- */
+  .portrait { background: linear-gradient(160deg, #2a2f40, #12141c); display: grid; place-items: center; }
+  .portrait .initials { font-size: 54px; font-weight: 700; color: rgba(255,255,255,.18); }
+  .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+
+  /* ---------- 가운데 캐릭터 그리드 ---------- */
+  #grid {
+    position: absolute; top: 120px; left: 50%; transform: translateX(-50%);
+    width: 960px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;
+  }
+  .tile { position: relative; aspect-ratio: 1 / 1.08; border: 2px solid #2a2e3c; overflow: hidden; transition: filter .3s, opacity .3s; }
+  .tile .portrait { position: absolute; inset: 0; }
+  .tile .portrait .initials { font-size: 36px; }
+  .tile .n { position: absolute; left: 0; right: 0; bottom: 0; font-size: 15px; text-align: center; padding: 2px; background: rgba(0,0,0,.75); white-space: nowrap; overflow: hidden; }
+  .tile.banned .portrait, .tile.carried .portrait { filter: grayscale(1) brightness(.35); }
+  .tile.banned::after, .tile.carried::after { content: 'BAN'; position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 700; color: #fff; background: rgba(232, 36, 60, .85); transform: rotate(-12deg); }
+  .tile.carried::after { content: attr(data-g) ' BAN'; background: rgba(150, 30, 45, .8); font-size: 20px; }
+  .tile.picked-p1 { border-color: var(--p1); box-shadow: inset 0 0 0 3px var(--p1); }
+  .tile.picked-p2 { border-color: var(--p2); box-shadow: inset 0 0 0 3px var(--p2); }
+  .tile.picked-both { border-color: var(--gold); box-shadow: inset 0 0 0 3px var(--gold); }
+  .tile.unavail:not(.banned):not(.carried) .portrait { filter: brightness(.5); }
+  .tile .pk { position: absolute; top: 4px; right: 4px; font-size: 13px; padding: 1px 6px; font-weight: 700; }
+  .tile .pk.p1 { background: var(--p1); } .tile .pk.p2 { background: var(--p2); right: auto; left: 4px; }
+  .tile.hidden { display: none; }
+
+  /* ---------- 하단 턴 배너 + 타이머 ---------- */
+  #turn {
+    position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+    width: 760px; height: 120px; display: flex; align-items: center; justify-content: center; gap: 30px;
+    background: linear-gradient(90deg, transparent, var(--panel) 12%, var(--panel) 88%, transparent);
+  }
+  #turn .who { font-size: 56px; font-weight: 700; letter-spacing: 4px; }
+  #turn .who .act { padding: 0 14px; margin-left: 12px; }
+  #turn.p1 .who .side-l { color: var(--p1); } #turn.p2 .who .side-l { color: var(--p2); }
+  #turn .act.ban { background: var(--p1); } #turn .act.pick { background: var(--gold); color: #111; }
+  #turn .player { font-family: 'Noto Sans KR'; font-size: 24px; color: var(--muted); }
+  #timer { font-size: 64px; font-weight: 700; width: 120px; text-align: center; border-left: 2px solid #333; }
+  #timer.low { color: var(--p1); animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  #turn.done .who { color: var(--gold); }
+
+  /* ?grid=0 : 그리드 숨김 → 양측 패널만 */
+  body.nogrid #grid { display: none; }
+  /* ?compact=1 : 하단 바 형태 (게임 화면 위에 올리기) */
+  body.compact .side { top: auto; bottom: 20px; height: auto; flex-direction: row; width: 900px; gap: 10px; align-items: flex-end; }
+  body.compact .side.p2 { flex-direction: row-reverse; }
+  body.compact .nameplate { height: 90px; width: 300px; flex: none; }
+  body.compact .nameplate .name { font-size: 32px; max-width: 200px; }
+  body.compact .nameplate .score { font-size: 48px; }
+  body.compact .group { padding: 6px 10px 10px; }
+  body.compact .group h3 { font-size: 13px; margin-bottom: 4px; }
+  body.compact .slot, body.compact .slots.pick .slot, body.compact .slots.ban .slot { width: 72px; height: 90px; }
+  /* 하단 바: 이전 게임 밴은 이름표 위 (화면 양쪽 끝에 붙임), 이번 게임 밴은 이름표 옆 */
+  body.compact .side { display: grid; width: auto; grid-template-columns: 300px auto; grid-template-areas: "hist hist" "np ban" "np pick"; column-gap: 10px; row-gap: 6px; align-items: end; justify-items: start; }
+  body.compact .side.p2 { grid-template-columns: auto 300px; grid-template-areas: "hist hist" "ban np" "pick np"; justify-items: end; }
+  body.compact .nameplate { grid-area: np; align-self: stretch; height: auto; min-height: 90px; }   /* 이번 밴 칸과 같은 높이 → 이전 밴 줄이 이름표 바로 위에 붙음 */
+  body.compact [data-g=ban] { grid-area: ban; } body.compact [data-g=pick] { grid-area: pick; }
+  body.compact [data-g=hist] { grid-area: hist; padding: 4px 10px 6px; max-width: 470px; }
+  body.compact [data-g=hist] h3 { font-size: 11px; letter-spacing: 3px; margin-bottom: 3px; }
+  body.compact .hist { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+  body.compact .p2 .hist { flex-direction: row-reverse; }
+  body.compact .hrow { gap: 3px; }
+  body.compact .hrow .gl { width: auto; min-width: 22px; font-size: 14px; line-height: 1; }
+  body.compact .hrow .gl small { font-size: 9px; letter-spacing: 1px; margin-top: 2px; }
+  body.compact .mini { width: 40px; height: 50px; }
+  body.compact .mini .portrait .initials { font-size: 16px; }
+  body.compact .mini .mn { font-size: 9px; }
+  body.compact .pip { width: 14px; height: 14px; } body.compact .pips { margin-top: 2px; }
+  body.compact .nameplate .tag { display: none; }
+  body.compact .slot .cname, body.compact .slots.pick .slot .cname { font-size: 13px; }
+  body.compact .portrait .initials { font-size: 28px; }
+  body.compact #grid { display: none; }
+  body.compact header { display: none; }
+  body.compact #turn { bottom: 130px; width: 520px; height: 80px; }
+  body.compact #turn .who { font-size: 36px; } body.compact #timer { font-size: 40px; }
+</style>
+</head>
+<body>
+<header><div class="t" id="tName"></div><div class="r" id="rName"></div></header>
+
+<section class="side p1" id="side-p1">
+  <div class="nameplate"><div><div class="tag">PLAYER 1</div><div class="name" data-f="name"></div><div class="team" data-f="team"></div><div class="pips" data-f="pips"></div></div><div class="score" data-f="score"></div></div>
+  <div class="group" data-g="ban"><h3>BAN<span class="g" data-f="gl"></span></h3><div class="slots ban"></div></div>
+  <div class="group" data-g="pick"><h3>PICK</h3><div class="slots pick"></div></div>
+  <div class="group" data-g="hist"><h3>PREVIOUS GAMES</h3><div class="hist"></div></div>
+</section>
+
+<section class="side p2" id="side-p2">
+  <div class="nameplate"><div><div class="tag">PLAYER 2</div><div class="name" data-f="name"></div><div class="team" data-f="team"></div><div class="pips" data-f="pips"></div></div><div class="score" data-f="score"></div></div>
+  <div class="group" data-g="ban"><h3>BAN<span class="g" data-f="gl"></span></h3><div class="slots ban"></div></div>
+  <div class="group" data-g="pick"><h3>PICK</h3><div class="slots pick"></div></div>
+  <div class="group" data-g="hist"><h3>PREVIOUS GAMES</h3><div class="hist"></div></div>
+</section>
+
+<div id="grid"></div>
+
+<div id="turn"><div><div class="who"></div><div class="player"></div></div><div id="timer"></div></div>
+
+<script src="/common.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  if (q.get('transparent') === '1') document.body.classList.add('transparent');
+  if (q.get('grid') === '0') document.body.classList.add('nogrid');
+  if (q.get('compact') === '1') document.body.classList.add('compact');
+  const showKo = q.get('lang') === 'ko';
+  const cname = c => showKo && c.ko ? c.ko : c.name;
+
+  let lastStep = -1;
+  let gridKey = '';
+
+  BP.onState(s => {
+    document.getElementById('tName').textContent = s.tournament;
+    document.getElementById('rName').textContent = `${s.round}  ·  GAME ${s.matchWinner ? s.history.length : s.game}  ·  BO${s.bestOf}`;
+
+    for (const side of ['p1', 'p2']) {
+      const el = document.getElementById('side-' + side);
+      const p = s[side];
+      el.querySelector('[data-f=name]').textContent = p.name;
+      el.querySelector('[data-f=team]').textContent = p.team || '';
+      el.querySelector('[data-f=score]').textContent = p.score ?? 0;
+      el.classList.toggle('turn', !!s.current && s.current.side === side);
+      el.querySelector('[data-f=pips]').innerHTML = Array.from({ length: s.winsNeeded }, (_, i) => `<span class="pip ${i < p.score ? 'on' : ''}"></span>`).join('');
+      el.querySelector('[data-f=gl]').textContent = s.matchWinner ? '' : `· GAME ${s.game}`;
+      el.querySelector('[data-g=ban]').style.display = s.matchWinner ? 'none' : '';
+      // 이전 게임 밴 기록
+      const hist = s.history.filter(h => h.actions.some(a => a.side === side && a.type === 'ban'));
+      el.querySelector('[data-g=hist]').style.display = q.get('history') === '0' || !hist.length ? 'none' : '';
+      el.querySelector('.hist').innerHTML = hist.map(h => `<div class="hrow">
+          <div class="gl">G${h.game}<small class="${h.winner === side ? 'w' : 'l'}">${h.winner === side ? 'WIN' : 'LOSE'}</small></div>
+          ${h.actions.filter(a => a.side === side && a.type === 'ban').map(a => { const c = BP.charById(s, a.char); return c ? `<div class="mini">${BP.portrait(c)}<div class="mn">${BP.esc(cname(c))}</div></div>` : ''; }).join('')}
+        </div>`).join('');
+      for (const type of ['ban', 'pick']) {
+        const list = BP.slots(s, side, type);
+        if (type === 'pick') el.querySelector('[data-g=pick]').style.display = list.length ? '' : 'none';
+        el.querySelector(`.slots.${type}`).innerHTML = list.map(sl => {
+          const c = sl.char && BP.charById(s, sl.char);
+          const fresh = c && sl.index === s.step - 1 && s.step > lastStep ? ' fresh' : '';
+          return `<div class="slot ${type} ${c ? 'filled' : 'empty'} ${sl.active ? 'active' : ''}${fresh}">
+            ${c ? BP.portrait(c) + `<div class="cname">${BP.esc(cname(c))}</div>` : ''}</div>`;
+        }).join('');
+      }
+    }
+
+    // 그리드: 구조는 로스터 바뀔 때만 다시 그림, 상태 클래스만 갱신
+    const visible = s.chars.filter(c => !s.hidden.includes(c.id));
+    const key = visible.map(c => c.id).join(',') + showKo;
+    const grid = document.getElementById('grid');
+    if (key !== gridKey) {
+      gridKey = key;
+      const cols = visible.length > 40 ? 9 : 8;
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      grid.innerHTML = visible.map(c => `<div class="tile" data-id="${c.id}">${BP.portrait(c)}<div class="n">${BP.esc(cname(c))}</div></div>`).join('');
+    }
+    // 이전 게임에서 밴된 캐릭터 → 몇 게임째 밴인지
+    const banGame = {};
+    s.history.forEach(h => h.actions.forEach(a => { if (a.type === 'ban' && !banGame[a.char]) banGame[a.char] = 'G' + h.game; }));
+    grid.querySelectorAll('.tile').forEach(t => {
+      const st = BP.charStatus(s, t.dataset.id);
+      t.dataset.g = banGame[t.dataset.id] || '';
+      const both = st.pickedBy.includes('p1') && st.pickedBy.includes('p2');
+      t.className = 'tile' + (st.banned ? ' banned' : '') + (st.carried ? ' carried' : '') + (!st.available ? ' unavail' : '')
+        + (both ? ' picked-both' : st.pickedBy.length ? ' picked-' + st.pickedBy[0] : '');
+      t.querySelectorAll('.pk').forEach(x => x.remove());
+      st.pickedBy.forEach(sd => t.insertAdjacentHTML('beforeend', `<span class="pk ${sd}">${sd.toUpperCase()}</span>`));
+    });
+
+    // 턴 배너
+    const turn = document.getElementById('turn');
+    const cur = s.current;
+    turn.className = s.matchWinner ? 'winner' : cur ? cur.side : 'done';
+    turn.querySelector('.who').innerHTML = s.matchWinner ? 'WINNER'
+      : cur ? `<span class="side-l">${cur.side.toUpperCase()}</span><span class="act ${cur.type}">${cur.type === 'ban' ? 'BAN' : 'PICK'}</span><span class="cnt">${s.step + 1}/${s.sequence.length}</span>`
+      : `GAME ${s.game} · FIGHT!`;
+    turn.querySelector('.player').textContent = s.matchWinner ? `${s[s.matchWinner].name}  (${s.p1.score} - ${s.p2.score})`
+      : cur ? s[cur.side].name : `${s.p1.name}  vs  ${s.p2.name}`;
+    lastStep = s.step;
+  });
+
+  // 타이머 렌더 루프
+  setInterval(() => {
+    const el = document.getElementById('timer');
+    const ms = BP.timeLeft();
+    if (ms == null || !BP.state || BP.state.done) { el.textContent = ''; el.style.display = 'none'; return; }
+    el.style.display = '';
+    const sec = Math.ceil(ms / 1000);
+    el.textContent = sec;
+    el.classList.toggle('low', sec <= 5);
+  }, 100);
+
+  BP.connect();
+</script>
+</body>
+</html>

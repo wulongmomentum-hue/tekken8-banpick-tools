@@ -1,0 +1,37 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Noto Sans KR', system-ui, sans-serif; background: #0e1016; color: #e8e8ec; font-size: 14px; }
+body.disconnected { outline: 4px solid #e8243c; outline-offset: -4px; }
+h2 { font-size: 15px; margin: 0 0 10px; color: #f4c542; letter-spacing: 1px; }
+.card { background: #171a23; border: 1px solid #262a37; border-radius: 8px; padding: 14px; }
+input, select, textarea, button { font: inherit; color: inherit; background: #0e1016; border: 1px solid #333849; border-radius: 6px; padding: 6px 9px; }
+textarea { width: 100%; resize: vertical; }
+button { cursor: pointer; background: #262a37; }
+button:hover { background: #333849; }
+button.primary { background: #f4c542; color: #111; border-color: #f4c542; font-weight: 700; }
+button.danger { background: #5c0b16; border-color: #e8243c; }
+button.p1 { background: #5c0b16; border-color: #e8243c; } button.p2 { background: #0b2457; border-color: #2a7cff; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.row > label { min-width: 70px; color: #8b8f9a; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: #8b8f9a; font-size: 12px; }
+.portrait { position: relative; background: linear-gradient(160deg, #2a2f40, #12141c); display: grid; place-items: center; overflow: hidden; }
+.portrait .initials { font-weight: 700; color: rgba(255,255,255,.25); font-size: 26px; }
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.ctile { position: relative; aspect-ratio: 1; border: 2px solid #2a2e3c; border-radius: 6px; overflow: hidden; cursor: pointer; padding: 0; background: none; }
+.ctile .portrait { position: absolute; inset: 0; }
+.ctile .n { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.75); font-size: 12px; padding: 2px; text-align: center; }
+.ctile:hover:not(:disabled) { border-color: #f4c542; }
+.ctile:disabled { cursor: not-allowed; }
+.ctile:disabled .portrait { filter: grayscale(1) brightness(.4); }
+.ctile.banned::after { content: 'BAN'; position: absolute; top: 35%; left: 0; right: 0; background: #e8243cdd; font-weight: 700; text-align: center; }
+.ctile.carried::after { content: '이전 밴'; position: absolute; top: 35%; left: 0; right: 0; background: #666d; font-weight: 700; text-align: center; }
+.ctile.pk-p1 { border-color: #e8243c; } .ctile.pk-p2 { border-color: #2a7cff; }
+.ctile.sel { border-color: #f4c542; box-shadow: 0 0 0 3px #f4c542; }
+.turnbar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; margin-bottom: 10px; font-size: 22px; font-weight: 900; }
+.turnbar.p1 { background: linear-gradient(90deg, #e8243c, #5c0b16); }
+.turnbar.p2 { background: linear-gradient(90deg, #2a7cff, #0b2457); }
+.turnbar.done { background: #2a2e3c; color: #f4c542; }
+.turnbar .tm { margin-left: auto; font-variant-numeric: tabular-nums; }
+#bp-toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(80px); background: #e8243c; color: #fff; padding: 10px 18px; border-radius: 8px; transition: transform .25s; z-index: 99; font-weight: 700; }
+#bp-toast.show { transform: translateX(-50%) translateY(0); }

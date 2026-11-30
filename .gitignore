@@ -1,0 +1,18 @@
+# 비밀값·개인정보 (절대 올리지 않음)
+.env
+.env.*
+!.env.example
+discord-config.json
+state.json
+rooms-state.json
+logs/
+*.pem
+*.key
+credentials.json
+secrets.*
+
+# 보관 폴더·외부 프로그램
+_unused/
+cloudflared.exe
+cloudflared
+

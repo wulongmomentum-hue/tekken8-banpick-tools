@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>밴/픽 방 · 운영자 대시보드</title>
+<link rel="stylesheet" href="/style-panel.css">
+<style>
+  .layout { display: grid; grid-template-columns: 330px 1fr; gap: 12px; padding: 12px; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .muted { color: #8b8f9a; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .stat { background: #0e1016; border: 1px solid #262a37; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .stat b { font-size: 20px; display: block; } .stat.on { border-color: #f4c542; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: #8b8f9a; font-weight: 500; padding: 6px; border-bottom: 1px solid #262a37; position: sticky; top: 0; background: #171a23; }
+  td { padding: 7px 6px; border-bottom: 1px solid #1f2330; vertical-align: middle; }
+  tr.done td { opacity: .55; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+  .badge.waiting { background: #262a37; } .badge.banning { background: #5a4710; color: #ffd76a; } .badge.playing { background: #123a5c; color: #8cc4ff; } .badge.done { background: #173d27; color: #7fe0a4; }
+  .vsn b.p1 { color: #ff6b7d; } .vsn b.p2 { color: #6aa5ff; }
+  td button { padding: 3px 8px; font-size: 12px; }
+  .menu { position: relative; display: inline-block; }
+  .menu > div { display: none; position: absolute; right: 0; top: 100%; z-index: 10; background: #171a23; border: 1px solid #333849; border-radius: 8px; padding: 6px; min-width: 190px; box-shadow: 0 6px 20px #0008; }
+  .menu.open > div { display: block; }
+  .menu > div button { display: block; width: 100%; text-align: left; margin-bottom: 3px; background: none; border: none; padding: 6px 8px; }
+  .menu > div button:hover { background: #262a37; }
+  .menu > div button.danger { color: #ff7a8a; }
+  .tunnel { font-size: 13px; padding: 8px 10px; border-radius: 6px; background: #0e1016; margin-bottom: 8px; }
+  .scroll { max-height: calc(100vh - 210px); overflow: auto; }
+  code { background: #262a37; padding: 1px 5px; border-radius: 3px; }
+  .modal { position: fixed; inset: 0; background: #000a; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal .box { background: #171a23; border: 1px solid #333849; border-radius: 12px; padding: 18px; width: min(860px, 100%); max-height: 90vh; display: flex; flex-direction: column; }
+  .mscroll { overflow: auto; max-height: 55vh; }
+  .seg { display: inline-flex; border: 1px solid #333849; border-radius: 6px; overflow: hidden; }
+  .seg label { padding: 5px 10px; cursor: pointer; font-size: 13px; border-left: 1px solid #333849; user-select: none; }
+  .seg label:first-child { border-left: none; }
+  .seg input { display: none; }
+  .seg label:has(input:checked).room { background: #173d27; color: #7fe0a4; font-weight: 700; }
+  .seg label:has(input:checked).broadcast { background: #5c0b16; color: #ffb3bd; font-weight: 700; }
+  .seg label:has(input:checked).later { background: #262a37; color: #c9ccd4; font-weight: 700; }
+  .badge.bc { background: #5c0b16; color: #ffb3bd; } .badge.del { background: #333; color: #aaa; }
+  .badge.dc-ok { background: #1d2a5c; color: #a9b8ff; } .badge.dc-missing, .badge.dc-error, .badge.dc-lost { background: #5a3a10; color: #ffcf7a; }
+  .badge.dc-scheduled { background: #262a37; color: #c9ccd4; } .badge.dc-deleted { background: #1b1d24; color: #6b7080; } .badge.dc-none { background: #262a37; color: #8b8f9a; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="col">
+    <div class="card">
+      <h2>서버 / 온라인 상태</h2>
+      <div class="tunnel" id="tunnel"></div>
+      <div class="row"><label>대회명</label><input id="tName" class="grow"><button id="btnTName">저장</button></div>
+    </div>
+    <div class="card">
+      <h2>① 대진표로 방 만들기 (Tonamel)</h2>
+      <input id="tnUrl" style="width:100%;margin-bottom:6px" placeholder="Tonamel 대회 주소 (https://tonamel.com/competition/...)">
+      <button class="primary" id="btnTonamel" style="width:100%">Tonamel에서 대진 가져오기</button>
+      <p class="muted" id="tnInfo" style="margin:6px 0 0;font-size:12px">새로 확정된 경기 목록이 뜨면 경기마다 <b>방 만들기 / 방송 / 나중에</b>를 고르세요. 라운드가 진행되어 다음 대진이 정해지면 다시 누르면 됩니다.</p>
+      <details style="margin-top:10px"><summary class="muted">직접 붙여넣기 (예비용)</summary>
+      <textarea id="importText" rows="7" style="margin-top:6px;width:100%" placeholder="대진표를 붙여넣으세요.
+예)
+# Winners Round 1
+홍길동 vs 김철수
+이영희 vs 박민수
+Round 2, 최강, 철권왕"></textarea>
+      <div class="row" style="margin-top:6px"><label style="min-width:auto"><input type="checkbox" id="importReplace"> 기존 방 모두 삭제 후 생성</label></div>
+      <button id="btnImport" style="width:100%">붙여넣은 대진으로 방 만들기</button>
+      </details>
+      <details style="margin-top:8px"><summary class="muted">방 하나 직접 추가</summary>
+        <div class="row" style="margin-top:6px"><input id="aR" placeholder="라운드" style="width:90px"><input id="a1" placeholder="P1" class="grow"><input id="a2" placeholder="P2" class="grow"></div>
+        <button id="btnAdd" style="width:100%">추가</button>
+      </details>
+    </div>
+    <div class="card">
+      <h2>② 밴 규칙 (새 방 / 시작 전 방에 적용)</h2>
+      <div class="row"><label>경기 방식</label><select id="bestOf" class="grow"><option value="1">단판</option><option value="3">3판 2선승 (Bo3)</option><option value="5">5판 3선승 (Bo5)</option></select></div>
+      <div class="row"><label>프리셋</label><select id="preset" class="grow">
+        <option value="">— 프리셋 선택 (밴 순서 자동 입력) —</option>
+        <option value="1B 2B 1B 2B 1B 2B">게임당 밴 6회 (1B 2B 1B 2B 1B 2B)</option>
+        <option value="1B 2B 1B 2B">게임당 밴 4회 (1B 2B 1B 2B)</option>
+        <option value="1B 2B">게임당 밴 2회 (1B 2B) — 각자 1밴</option>
+        <option value="1B 2B 2B 1B 1B 2B">스네이크 밴 6회 (1B 2B 2B 1B 1B 2B)</option>
+      </select></div>
+      <div class="row"><label>밴 순서</label><input id="seq" class="grow"></div>
+      <div class="row"><label>다음 선밴</label><select id="firstRule" class="grow"></select></div>
+      <div class="row"><label style="min-width:auto"><input type="checkbox" id="carry"> 이전 게임 밴 유지 (경기 동안 누적)</label></div>
+      <button id="btnRules" style="width:100%">규칙 저장</button>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">1=선밴 선수, 2=후밴 선수, B=밴. 프리셋을 고르거나 직접 입력한 뒤 <b>규칙 저장</b>을 누르세요. 이미 밴이 시작된 방은 바뀌지 않습니다.</p>
+    </div>
+    <div class="card">
+      <h2>③ 디스코드 봇</h2>
+      <div class="tunnel" id="dcStatus"></div>
+      <div id="dcProblems"></div>
+      <details id="dcCfgBox"><summary class="muted">봇 설정</summary>
+        <div style="margin-top:8px">
+          <div class="row"><label>서버 ID</label><input id="dcGuild" class="grow"></div>
+          <div class="row"><label>카테고리 ID</label><input id="dcCat" class="grow"></div>
+          <div class="row"><label>결과 채널 ID</label><input id="dcRes" class="grow"></div>
+          <div class="row"><label>운영진 역할 ID</label><input id="dcStaff" class="grow"></div>
+          <div class="row"><label>삭제 대기</label><input id="dcDel" type="number" min="1" style="width:80px"> 분 <span class="muted">(경기 종료 후)</span></div>
+          <div class="row"><label>봇 토큰</label><input id="dcToken" type="password" class="grow" autocomplete="off"></div>
+          <div class="row"><label style="min-width:auto"><input type="checkbox" id="dcOn"> 방이 생기면 채널 자동 생성</label></div>
+          <button id="btnDcSave" style="width:100%">설정 저장 후 다시 연결</button>
+          <p class="muted" style="font-size:12px;margin:6px 0 0">ID는 디스코드 개발자 모드에서 마우스 오른쪽 버튼 → ID 복사. 토큰은 이 PC의 <code>discord-config.json</code>에만 저장됩니다.</p>
+        </div>
+      </details>
+      <details id="dcRosterBox" style="margin-top:8px"><summary class="muted" id="dcRosterSum">선수 명단</summary>
+        <textarea id="dcRoster" rows="6" style="width:100%;margin-top:6px" placeholder="엔트리 네임, 디스코드 (한 줄에 한 명)
+선수A, 123456789012345678
+선수B, @username"></textarea>
+        <div class="row" style="margin-top:6px"><label style="min-width:auto"><input type="checkbox" id="dcRosterReplace"> 기존 명단 지우고 새로</label><button class="primary grow" id="btnDcRoster">명단 저장</button></div>
+        <p class="muted" style="font-size:12px;margin:0 0 6px">디스코드는 <b>사용자 ID(숫자)</b>를 권장합니다. 사용자명도 되지만 봇이 연결된 상태여야 확인됩니다.</p>
+        <div id="dcRosterList" style="font-size:12px;max-height:200px;overflow:auto"></div>
+      </details>
+      <div id="dcUnmatched" style="margin-top:8px;font-size:12px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">경기 방 목록</h2>
+      <div class="row" style="margin:0">
+        <input id="q" placeholder="선수/라운드 검색" style="width:180px">
+        <button id="btnDMAll">📋 전체 DM 문구 복사</button>
+        <button id="btnCSV">⬇ 결과 CSV</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>라운드</th><th>경기</th><th>스코어</th><th>상태</th><th>최근 활동</th><th>선수 링크</th><th>디스코드</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="muted" id="empty" style="display:none;padding:20px;text-align:center">아직 방이 없습니다. 왼쪽에서 Tonamel 대진을 가져와 방을 만드세요.</p>
+    </div>
+    <details id="exBox" style="margin-top:12px">
+      <summary><b>방송 / 제외 경기</b> <span class="muted" id="exCount"></span> <span class="muted" style="font-size:12px">— 여기 있는 경기는 다시 가져와도 방이 생기지 않습니다</span></summary>
+      <table style="margin-top:6px"><tbody id="exRows"></tbody></table>
+    </details>
+  </div>
+</div>
+
+<!-- Tonamel 가져오기: 경기별 선택 -->
+<div id="tnModal" class="modal" style="display:none">
+  <div class="box">
+    <h2 id="tnTitle" style="margin-bottom:4px"></h2>
+    <p class="muted" id="tnSub" style="margin:0 0 10px;font-size:13px"></p>
+    <div class="row" style="margin-bottom:6px">
+      <span class="muted" style="font-size:13px">전체 선택:</span>
+      <button data-all="room">모두 방 만들기</button><button data-all="later">모두 나중에</button>
+    </div>
+    <div class="mscroll"><table><thead><tr><th>라운드</th><th>경기</th><th style="text-align:center">처리</th></tr></thead><tbody id="tnRows"></tbody></table></div>
+    <details id="tnDoneBox" style="margin-top:8px"><summary class="muted" id="tnDoneSum"></summary><div id="tnDone" style="font-size:12px;margin-top:6px"></div></details>
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button id="tnCancel">닫기</button><button class="primary" id="tnApply"></button>
+    </div>
+  </div>
+</div>
+<script src="/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const A = (type, p = {}) => U.post('/api/admin/action', { type, ...p });
+let D = null, filter = 'all', openMenu = null, rulesDirty = false;
+['bestOf', 'seq', 'firstRule', 'carry'].forEach(id => $(id).addEventListener('input', () => rulesDirty = true));
+// 프리셋을 고르면 밴 순서 칸에 채움 (저장은 '규칙 저장' 버튼)
+$('preset').addEventListener('change', () => { if ($('preset').value) { $('seq').value = $('preset').value; rulesDirty = true; } $('preset').value = ''; });
+
+function parseBracket(text) {
+  text = text.trim();
+  const matches = [], participants = [];
+  if (!text) return { matches, participants };
+  // Tonamel 순위 CSV ("순위","계정 ID","계정 이름","엔트리 네임") → 대진이 아니라 참가자 명단
+  const splitCsv = line => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+  {
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    const hdr = splitCsv(lines[0].replace(/^﻿/, ''));
+    const ni = hdr.findIndex(h => /엔트리\s*네임|エントリー名|entry\s*name/i.test(h));
+    if (ni >= 0) {
+      lines.slice(1).forEach(l => { const v = (splitCsv(l)[ni] || '').trim(); if (v && !participants.includes(v)) participants.push(v); });
+      return { matches, participants, tonamelCsv: true };
+    }
+  }
+  // JSON (배열 또는 {matches:[...]})
+  if (text[0] === '[' || text[0] === '{') {
+    try {
+      let j = JSON.parse(text);
+      const arr = Array.isArray(j) ? j : (j.matches || j.data || j.participants || []);
+      for (const m of arr) {
+        if (typeof m === 'string') { participants.push(m); continue; }
+        const p1 = m.p1 || m.player1 || m.home?.name || m.participants?.[0]?.name || m.name;
+        const p2 = m.p2 || m.player2 || m.away?.name || m.participants?.[1]?.name;
+        if (p2 !== undefined || m.p1 || m.player1) matches.push({ round: String(m.round ?? m.roundName ?? ''), p1, p2 });
+        else if (p1) participants.push(p1);
+      }
+      return { matches, participants };
+    } catch { /* 일반 텍스트로 처리 */ }
+  }
+  let round = '';
+  for (let raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^#/.test(line) || /:$/.test(line)) { round = line.replace(/^#+\s*|:$/g, '').trim(); continue; }
+    let m = line.split(/\s+(?:vs\.?|VS\.?|v\.?|대)\s+/);
+    if (m.length === 2) { matches.push({ round, p1: m[0].trim(), p2: m[1].trim() }); continue; }
+    const f = line.split(/\t|,/).map(x => x.trim()).filter(Boolean);
+    if (f.length >= 3) { matches.push({ round: f[0], p1: f[1], p2: f[2] }); continue; }
+    if (f.length === 2) { matches.push({ round, p1: f[0], p2: f[1] }); continue; }
+    // 시드 번호 제거 "1. 홍길동" / "#3 홍길동"
+    participants.push(line.replace(/^\d+[.)]\s*/, ''));
+  }
+  return { matches, participants };
+}
+
+$('btnImport').onclick = async () => {
+  const r = parseBracket($('importText').value);
+  if (r.tonamelCsv) return U.toast('Tonamel 순위 CSV에는 대진 정보가 없어 방을 만들 수 없습니다. 위의 Tonamel 주소 가져오기를 이용하세요.');
+  if (!r.matches.length) return U.toast('"A vs B" 형태의 대진을 찾지 못했습니다.');
+  if ($('importReplace').checked && !confirm('기존 방과 진행 기록이 모두 삭제됩니다. 계속할까요?')) return;
+  await A('importBracket', { matches: r.matches, replace: $('importReplace').checked });
+  U.toast(`방 ${r.matches.length}개를 만들었습니다`, true); $('importText').value = '';
+};
+// ---------- 디스코드 ----------
+let dcDirty = false;
+['dcGuild', 'dcCat', 'dcRes', 'dcStaff', 'dcDel', 'dcOn'].forEach(id => $(id).addEventListener('input', () => dcDirty = true));
+const dcLabel = d => ({ ok: '✓ 채널', missing: '⚠ 미연결', error: '⚠ 오류', lost: '⚠ 채널 없음', scheduled: d.text.replace('삭제 예정 ', '⏱ '), deleted: '삭제됨', none: d.text.startsWith('미연결') ? '⚠ 미연결' : '대기' })[d.state] || '-';
+$('btnDcSave').onclick = async () => {
+  await U.post('/api/admin/discord/config', { guildId: $('dcGuild').value, categoryId: $('dcCat').value, resultsChannelId: $('dcRes').value, staffRoleId: $('dcStaff').value,
+    deleteAfterMin: $('dcDel').value, enabled: $('dcOn').checked, ...($('dcToken').value ? { token: $('dcToken').value } : {}) });
+  $('dcToken').value = ''; dcDirty = false; U.toast('저장했습니다. 다시 연결합니다', true);
+};
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'btnDcRecheck') return;
+  e.target.disabled = true; e.target.textContent = '점검 중...';
+  try { const r = await U.post('/api/admin/discord/recheck', {}); U.toast(r.problems.length ? `설정 문제 ${r.problems.length}건이 남아 있습니다` : '권한 점검 통과 — 채널을 다시 만듭니다', !r.problems.length); } catch {}
+});
+$('btnDcRoster').onclick = async () => {
+  const b = $('btnDcRoster'); b.disabled = true; b.textContent = '확인하는 중...';
+  try { const r = await U.post('/api/admin/discord/roster', { text: $('dcRoster').value, replace: $('dcRosterReplace').checked }); U.toast(`${r.total}명 중 ${r.linked}명 연결됨`, r.linked === r.total); $('dcRoster').value = ''; }
+  catch (e) {} finally { b.disabled = false; b.textContent = '명단 저장'; }
+};
+function renderDiscord() {
+  const d = D.discord;
+  const color = { ready: '#5fd38d', connecting: '#ffd76a', error: '#ff7a8a', off: '#8b8f9a' }[d.status];
+  const txt = { ready: `연결됨 (${U.esc(d.botUser ? d.botUser.name : '')})`, connecting: '연결 중', error: '오류', off: '꺼짐' }[d.status];
+  $('dcStatus').innerHTML = `<span style="color:${color}">● ${txt}</span>${d.message ? `<br><span class="muted">${U.esc(d.message)}</span>` : ''}`;
+  // 권한 점검 결과 + 방별 오류
+  const probs = d.status === 'ready' ? (d.problems || []) : [];
+  const roomErr = D.rooms.filter(r => r.discord && r.discord.state === 'error');
+  $('dcProblems').innerHTML = (probs.length || roomErr.length ? `<div style="background:#3a2a10;border:1px solid #7a5a1a;border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:12px">
+      ${probs.length ? `<b style="color:#ffcf7a">⚠ 봇 설정 문제</b><ul style="margin:4px 0 6px;padding-left:18px">${probs.map(x => `<li>${U.esc(x)}</li>`).join('')}</ul>` : ''}
+      ${roomErr.length ? `<b style="color:#ffcf7a">⚠ 채널 오류</b><ul style="margin:4px 0 6px;padding-left:18px">${roomErr.map(r => `<li>${U.esc(r.p1)} vs ${U.esc(r.p2)}: ${U.esc(r.discord.text)}</li>`).join('')}</ul>` : ''}
+      <span class="muted">디스코드에서 권한을 고친 뒤 아래 버튼을 누르세요.</span><br>
+      <button id="btnDcRecheck" style="margin-top:6px;width:100%">🔄 다시 점검하고 채널 만들기</button></div>`
+    : (d.status === 'ready' ? '<div class="muted" style="font-size:12px;margin-bottom:8px">✓ 권한 점검 통과</div>' : ''));
+  const c = d.config;
+  if (!dcDirty) { $('dcGuild').value = c.guildId; $('dcCat').value = c.categoryId; $('dcRes').value = c.resultsChannelId; $('dcStaff').value = c.staffRoleId; $('dcDel').value = c.deleteAfterMin; $('dcOn').checked = c.enabled; }
+  $('dcToken').placeholder = c.tokenFromEnv ? '환경 변수 DISCORD_BOT_TOKEN 사용 중' : c.tokenSet ? '설정됨 — 바꿀 때만 입력' : '봇 토큰 입력';
+  const linked = d.roster.filter(x => x.id).length;
+  $('dcRosterSum').textContent = `선수 명단 (${linked}/${d.roster.length}명 연결)`;
+  $('dcRosterList').innerHTML = d.roster.map(x => `<div>${x.id ? '✓' : '⚠'} <b>${U.esc(x.name)}</b> → ${x.id ? U.esc(x.label || x.id) : `<span style="color:#ffcf7a">${U.esc(x.value)} (${U.esc(x.note)})</span>`}</div>`).join('');
+  $('dcUnmatched').innerHTML = d.unmatched.length ? `<span style="color:#ffcf7a">⚠ 디스코드 미연결 선수 ${d.unmatched.length}명:</span> ${d.unmatched.map(U.esc).join(', ')}<br><span class="muted">명단에 추가하면 해당 채널에 자동으로 초대됩니다.</span>` : '';
+}
+
+// ---------- Tonamel: 경기별로 방 만들기 / 방송 / 나중에 선택 ----------
+let TN = null;
+$('btnTonamel').onclick = async () => {
+  const url = $('tnUrl').value.trim();
+  if (!url) return U.toast('Tonamel 대회 주소를 입력하세요.');
+  const b = $('btnTonamel'); b.disabled = true; b.textContent = 'Tonamel에서 가져오는 중...';
+  try {
+    TN = await U.post('/api/admin/tonamel/preview', { url });
+    const fresh = TN.items.filter(i => i.state === 'new');
+    $('tnInfo').innerHTML = `<b>${U.esc(TN.title)}</b><br>승자조 새 대진 <b style="color:#5fd38d">${fresh.length}</b> · 패자조 방 자동 생성 <b style="color:#5fd38d">${TN.autoLosers}</b> · 대진 미정 ${TN.counts.undefinedCount} · 종료 ${TN.counts.closed}`;
+    lastCreated = TN.created || []; showCreated();
+    if (!fresh.length) { U.toast(TN.autoLosers ? `패자조 방 ${TN.autoLosers}개를 만들었습니다` : '새로 확정된 대진이 없습니다', !!TN.autoLosers); return; }
+    openTn();
+  } catch (e) { $('tnInfo').textContent = '가져오기 실패: ' + e.message; }
+  finally { b.disabled = false; b.textContent = 'Tonamel에서 대진 가져오기'; }
+};
+function openTn() {
+  const fresh = TN.items.filter(i => i.state === 'new'), done = TN.items.filter(i => i.state !== 'new');
+  $('tnTitle').textContent = `새로 확정된 대진 ${fresh.length}경기`;
+  $('tnSub').textContent = `${TN.title} — 방송할 경기는 "방송"을 고르세요. "나중에"는 다음에 가져올 때 다시 나옵니다.` + (TN.autoLosers ? ` (패자조 ${TN.autoLosers}경기는 방을 바로 만들었습니다)` : '');
+  $('tnRows').innerHTML = fresh.map(i => `<tr data-id="${i.id}">
+    <td>${U.esc(i.round)}</td>
+    <td class="vsn"><b class="p1">${U.esc(i.p1)}</b> <span class="muted">vs</span> <b class="p2">${U.esc(i.p2)}</b></td>
+    <td style="text-align:center"><span class="seg">
+      <label class="room"><input type="radio" name="c_${i.id}" value="room" checked>방 만들기</label>
+      <label class="broadcast"><input type="radio" name="c_${i.id}" value="broadcast">📺 방송</label>
+      <label class="later"><input type="radio" name="c_${i.id}" value="later">나중에</label>
+    </span></td></tr>`).join('');
+  const lab = { room: '방 있음', broadcast: '방송', deleted: '제외(삭제됨)' };
+  $('tnDoneBox').style.display = done.length ? '' : 'none';
+  $('tnDoneSum').textContent = `이미 처리된 경기 ${done.length}개`;
+  $('tnDone').innerHTML = done.map(i => `<div>${U.esc(i.round)} · ${U.esc(i.p1)} vs ${U.esc(i.p2)} — <span class="badge ${i.state === 'broadcast' ? 'bc' : i.state === 'deleted' ? 'del' : 'done'}">${lab[i.state]}</span></div>`).join('');
+  updTn(); $('tnModal').style.display = '';
+}
+function tnChoice() {
+  const c = { room: [], broadcast: [], later: [] };
+  document.querySelectorAll('#tnRows tr').forEach(tr => c[tr.querySelector('input:checked').value].push(tr.dataset.id));
+  return c;
+}
+function updTn() { const c = tnChoice(); $('tnApply').textContent = `적용 (방 ${c.room.length}개 생성 · 방송 ${c.broadcast.length}경기)`; }
+$('tnRows').onchange = updTn;
+$('tnModal').querySelectorAll('[data-all]').forEach(b => b.onclick = () => { document.querySelectorAll(`#tnRows input[value="${b.dataset.all}"]`).forEach(i => i.checked = true); updTn(); });
+$('tnCancel').onclick = () => { $('tnModal').style.display = 'none'; };
+$('tnApply').onclick = async () => {
+  const c = tnChoice();
+  if (!c.room.length && !c.broadcast.length) { $('tnModal').style.display = 'none'; return; }
+  const r = await U.post('/api/admin/tonamel/apply', { rooms: c.room, broadcast: c.broadcast }).catch(() => null);
+  if (!r) return;
+  $('tnModal').style.display = 'none';
+  lastCreated = lastCreated.concat(r.created); showCreated();
+  U.toast(`방 ${r.added}개 생성 · 방송 ${r.broadcast}경기 지정`, true);
+};
+// 방금 만든 방들의 DM 문구를 한 번에 복사
+let lastCreated = [];
+function showCreated() {
+  let el = $('newRooms');
+  if (!el) { el = document.createElement('div'); el.id = 'newRooms'; el.style.marginTop = '8px'; $('tnInfo').after(el); }
+  el.innerHTML = lastCreated.length ? `<button class="primary" id="btnCopyNew" style="width:100%">📋 방금 만든 방 ${lastCreated.length}개 링크 복사 (DM용)</button>` : '';
+}
+document.addEventListener('click', e => {
+  if (e.target.id !== 'btnCopyNew') return;
+  if (!need()) return;
+  const list = lastCreated.map(id => D.rooms.find(r => r.id === id)).filter(Boolean);
+  U.copy(list.map(r => `■ ${r.round ? r.round + ' · ' : ''}${r.p1} vs ${r.p2}\n  P1 ${r.p1}: ${r.links.p1}\n  P2 ${r.p2}: ${r.links.p2}`).join('\n\n'));
+});
+// 방송/제외 목록 조작
+$('exRows').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.closest('tr').dataset.id, x = D.excluded.find(z => z.tonamelId === id);
+  if (b.dataset.k === 'mk' && confirm(`${x.p1} vs ${x.p2} 방을 만들까요?`)) A('unexclude', { tonamelId: id, makeRoom: true }).then(() => U.toast('방을 만들었습니다', true));
+  if (b.dataset.k === 'un' && confirm('목록에서 빼면 다음에 Tonamel에서 가져올 때 다시 선택할 수 있습니다. 뺄까요?')) A('unexclude', { tonamelId: id });
+};
+$('btnAdd').onclick = async () => { await A('importBracket', { matches: [{ round: $('aR').value, p1: $('a1').value || 'TBD', p2: $('a2').value || 'TBD' }] }); $('a1').value = $('a2').value = ''; };
+$('btnTName').onclick = () => A('setTournament', { name: $('tName').value }).then(() => U.toast('저장했습니다', true));
+$('btnRules').onclick = () => A('setRules', { bestOf: $('bestOf').value, seqText: $('seq').value, firstRule: $('firstRule').value, carry: $('carry').checked }).then(() => { rulesDirty = false; U.toast('규칙을 저장했습니다', true); });
+$('q').oninput = () => render();
+$('stats').onclick = e => { const s = e.target.closest('.stat'); if (s) { filter = s.dataset.f; render(); } };
+
+const ago = t => { if (!t) return '-'; const s = (Date.now() - t) / 1000; return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : Math.floor(s / 3600) + '시간 전'; };
+const dm = (r, side) => `[${D.tournament}] ${r.round ? r.round + ' ' : ''}${r.p1} vs ${r.p2}\n${r[side]} 님(${side.toUpperCase()}) 전용 밴/픽 링크입니다. 다른 사람에게 공유하지 마세요.\n${r.links[side]}`;
+const need = () => { if (!D.base) { U.toast('온라인 주소가 없습니다. start-online.bat으로 실행하세요.'); return false; } return true; };
+
+$('rows').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const r = D.rooms.find(x => x.id === b.closest('tr').dataset.id); if (!r) return;
+  const k = b.dataset.k;
+  if (k === 'menu') { const m = b.parentElement; const was = m.classList.contains('open'); document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open')); if (!was) { m.classList.add('open'); openMenu = r.id; } else openMenu = null; return; }
+  document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open')); openMenu = null;
+  if (k === 'c1' || k === 'c2') { if (need()) U.copy(dm(r, k === 'c1' ? 'p1' : 'p2')); }
+  if (k === 'cboth' && need()) U.copy(dm(r, 'p1') + '\n\n' + dm(r, 'p2'));
+  if (k === 'spec') window.open(r.localSpec, '_blank');
+  if (k === 'specLink' && need()) U.copy(r.links.spec);
+  if (k === 'undoBan') A('room', { id: r.id, op: 'undoBan' });
+  if (k === 'undoGame') A('room', { id: r.id, op: 'undoGame' });
+  if (k === 'win1' && confirm(`${r.p1} 승으로 현재 게임 결과를 입력할까요?`)) A('room', { id: r.id, op: 'gameWin', side: 'p1' });
+  if (k === 'win2' && confirm(`${r.p2} 승으로 현재 게임 결과를 입력할까요?`)) A('room', { id: r.id, op: 'gameWin', side: 'p2' });
+  if (k === 'swap' && confirm('P1/P2를 서로 바꿀까요? (선수 링크도 함께 바뀝니다)')) A('room', { id: r.id, op: 'swap' });
+  if (k === 'edit') { const p1 = prompt('P1 이름', r.p1); if (p1 === null) return; const p2 = prompt('P2 이름', r.p2); if (p2 === null) return; const round = prompt('라운드', r.round); A('editRoom', { id: r.id, p1, p2, round: round ?? r.round }); }
+  if (k === 'reset' && confirm('이 방의 점수와 밴 기록을 모두 초기화할까요?')) A('resetRoom', { id: r.id });
+  if (k === 'rotate' && confirm('이 방의 링크를 재발급할까요? 기존 링크는 즉시 무효가 됩니다.')) A('rotateKeys', { id: r.id }).then(() => U.toast('재발급했습니다. 새 링크를 다시 보내주세요.', true));
+  if (k === 'del' && confirm(`${r.p1} vs ${r.p2} 방을 삭제할까요?` + (r.tonamel ? '\n(Tonamel 경기는 "방송/제외 경기" 목록에 남아 다시 가져와도 방이 생기지 않습니다)' : ''))) A('deleteRoom', { id: r.id });
+  if (k === 'dcRe' && confirm('이 경기의 디스코드 채널을 다시 만들까요? (기존 채널은 삭제됩니다)')) A('discordRecreate', { id: r.id }).then(() => U.toast('채널을 다시 만듭니다', true));
+  if (k === 'toBc' && confirm(`${r.p1} vs ${r.p2}를 방송 경기로 돌릴까요?\n이 방은 삭제되고 선수 링크도 더 이상 열리지 않습니다.` + (r.bans ? `\n⚠ 이미 밴 ${r.bans}회가 진행된 방입니다.` : ''))) A('deleteRoom', { id: r.id, asBroadcast: true }).then(() => U.toast('방송 경기로 옮겼습니다', true));
+};
+document.addEventListener('click', e => { if (!e.target.closest('.menu')) { document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open')); openMenu = null; } });
+
+$('btnDMAll').onclick = () => {
+  if (!need()) return;
+  const list = visible().filter(r => r.status.code !== 'done');
+  U.copy(list.map(r => `■ ${r.round ? r.round + ' · ' : ''}${r.p1} vs ${r.p2}\n  P1 ${r.p1}: ${r.links.p1}\n  P2 ${r.p2}: ${r.links.p2}`).join('\n\n'));
+};
+$('btnCSV').onclick = () => {
+  const rows = [['라운드', 'P1', 'P2', 'P1 점수', 'P2 점수', '상태']].concat(D.rooms.map(r => [r.round, r.p1, r.p2, r.score.p1, r.score.p2, r.status.text]));
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'banpick-results.csv'; a.click();
+};
+
+function visible() {
+  const q = $('q').value.trim().toLowerCase();
+  return D.rooms.filter(r => (filter === 'all' || r.status.code === filter || (filter === 'live' && (r.status.code === 'banning' || r.status.code === 'playing')))
+    && (!q || `${r.round} ${r.p1} ${r.p2}`.toLowerCase().includes(q)));
+}
+function render() {
+  if (!D) return;
+  const t = D.tunnel;
+  $('tunnel').innerHTML = D.mode === 'online'
+    ? (t.status === 'up' ? `<span style="color:#5fd38d">● 온라인 연결됨 (${t.mode === 'named' ? '고정 주소' : '임시 주소'})</span><br><span class="muted">${U.esc(t.url)}</span>`
+      : t.status === 'starting' ? `<span class="muted">● 온라인 ${t.mode === 'named' ? '고정 주소' : '임시 주소'}로 연결하는 중... (10초 정도)</span>`
+      : t.status === 'reconnecting' ? `<span style="color:#f5c542">● 온라인 다시 연결 중</span><br><span class="muted">${U.esc(t.message)}<br>${t.mode === 'named' ? '고정 주소라서 연결되면 선수 링크를 그대로 쓸 수 있습니다' : '연결되면 주소가 바뀝니다. 디스코드 채널에는 자동 안내, 직접 보낸 링크는 다시 보내 주세요'}</span>`
+      : `<span style="color:#ff7a8a">● 온라인 연결 실패</span><br><span class="muted">${U.esc(t.message)}</span>`)
+    : D.mode === 'lan' ? `<span style="color:#8cc4ff">● 같은 와이파이 모드</span><br><span class="muted">${U.esc(D.base || '')}</span>`
+    : '<span style="color:#ffd76a">● 이 PC 전용 모드</span><br><span class="muted">선수에게 링크를 보내려면 서버를 끄고 <code>start-online.bat</code>으로 실행하세요.</span>';
+  if (document.activeElement !== $('tName')) $('tName').value = D.tournament;
+  if (!$('tnUrl').value && D.tonamelUrl) $('tnUrl').value = D.tonamelUrl;
+  if (!$('firstRule').options.length) $('firstRule').innerHTML = Object.entries(D.firstRules).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  if (!rulesDirty) { $('bestOf').value = D.rules.bestOf; $('seq').value = D.rules.seqText; $('firstRule').value = D.rules.firstRule; $('carry').checked = D.rules.carry; }
+  $('exCount').textContent = D.excluded.length ? `(${D.excluded.length})` : '(없음)';
+  $('exRows').innerHTML = D.excluded.length ? D.excluded.map(x => `<tr data-id="${x.tonamelId}">
+    <td><span class="badge ${x.reason === 'broadcast' ? 'bc' : 'del'}">${x.reason === 'broadcast' ? '📺 방송' : '삭제됨'}</span></td>
+    <td>${U.esc(x.round)}</td><td class="vsn"><b class="p1">${U.esc(x.p1)}</b> <span class="muted">vs</span> <b class="p2">${U.esc(x.p2)}</b></td>
+    <td style="text-align:right"><button data-k="mk">방 만들기</button> <button data-k="un">목록에서 빼기</button></td></tr>`).join('')
+    : '<tr><td class="muted">방송으로 지정했거나 삭제한 Tonamel 경기가 여기에 표시됩니다.</td></tr>';
+  renderDiscord();
+  const cnt = c => D.rooms.filter(r => c === 'all' || r.status.code === c || (c === 'live' && (r.status.code === 'banning' || r.status.code === 'playing'))).length;
+  $('stats').innerHTML = [['all', '전체'], ['waiting', '대기'], ['live', '진행 중'], ['done', '종료']].map(([f, n]) => `<div class="stat ${filter === f ? 'on' : ''}" data-f="${f}"><b>${cnt(f)}</b>${n}</div>`).join('');
+  const list = visible();
+  $('empty').style.display = D.rooms.length ? 'none' : '';
+  $('rows').innerHTML = list.map(r => `<tr data-id="${r.id}" class="${r.status.code === 'done' ? 'done' : ''}">
+    <td>${U.esc(r.round)}</td>
+    <td class="vsn"><b class="p1">${U.esc(r.p1)}</b> <span class="muted">vs</span> <b class="p2">${U.esc(r.p2)}</b></td>
+    <td><b>${r.score.p1} : ${r.score.p2}</b></td>
+    <td><span class="badge ${r.status.code}">${U.esc(r.status.text)}</span></td>
+    <td class="muted">${ago(r.updatedAt)}</td>
+    <td><button data-k="c1" title="P1 DM 문구 복사">P1 복사</button> <button data-k="c2" title="P2 DM 문구 복사">P2 복사</button> <button data-k="spec" title="관전 화면 열기">👁</button></td>
+    <td><span class="badge dc-${r.discord.state}" title="${U.esc(r.discord.text)}">${U.esc(dcLabel(r.discord))}</span></td>
+    <td><div class="menu ${openMenu === r.id ? 'open' : ''}"><button data-k="menu">⋯</button><div>
+      <button data-k="cboth">P1+P2 DM 문구 함께 복사</button>
+      <button data-k="specLink">관전 링크 복사</button>
+      <hr style="border-color:#262a37">
+      <button data-k="undoBan">마지막 밴 취소</button>
+      <button data-k="win1">현재 게임 ${U.esc(r.p1)} 승 입력</button>
+      <button data-k="win2">현재 게임 ${U.esc(r.p2)} 승 입력</button>
+      <button data-k="undoGame">마지막 게임 결과 취소</button>
+      <hr style="border-color:#262a37">
+      <button data-k="edit">이름/라운드 수정</button>
+      <button data-k="swap">P1 ↔ P2 교체</button>
+      <button data-k="rotate">링크 재발급</button>
+      <button data-k="reset" class="danger">경기 초기화</button>
+      <button data-k="dcRe">💬 디스코드 채널 다시 만들기</button>
+      ${r.tonamel ? '<button data-k="toBc">📺 방송 경기로 전환</button>' : ''}
+      <button data-k="del" class="danger">방 삭제</button>
+    </div></div></td></tr>`).join('');
+}
+let rev = -1;
+U.poll(() => `/api/admin/poll?rev=${rev}&t=${Date.now()}`, { onData: d => { rev = d.rev; D = d; render(); }, onFatal: m => U.toast(m || '권한 없음'), onConn: ok => document.body.classList.toggle('disconnected', !ok) });
+setInterval(render, 30000); // "n분 전" 갱신
+</script>
+</body>
+</html>

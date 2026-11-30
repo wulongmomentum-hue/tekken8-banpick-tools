@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>선수 밴/픽</title>
+<link rel="stylesheet" href="/style-panel.css">
+<style>
+  body.disconnected #conn { display: block !important; }
+  body { padding: 10px; }
+  .me { font-size: 18px; margin-bottom: 8px; }
+  .wait { text-align: center; padding: 14px; font-size: 20px; background: #171a23; border-radius: 8px; margin-bottom: 10px; color: #8b8f9a; }
+  #confirmBar { position: sticky; bottom: 0; padding: 10px 0; background: #0e1016; display: none; gap: 8px; }
+  #confirmBar button { flex: 1; font-size: 20px; padding: 14px; }
+  .cgrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+</style>
+</head>
+<body>
+<div id="loading" class="wait" style="margin-top:40px">밴 화면을 불러오는 중...</div>
+<div class="me" id="me"></div>
+<div id="conn" class="muted" style="display:none;color:#e8243c;margin-bottom:6px">● 연결이 끊어졌습니다. 자동으로 다시 연결하는 중...<br><span style="color:#c9ccd4">계속 연결되지 않으면 디스코드 경기 채널의 <b>🔗 내 밴/픽 링크 받기</b> 버튼으로 새 링크를 받아 주세요.</span></div>
+<div id="status"></div>
+<div class="cgrid" id="cgrid"></div>
+<div id="confirmBar"><button id="cancel">취소</button><button class="primary" id="ok">확정</button></div>
+<script src="/common.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+let side = qs.get('side') === 'p2' ? 'p2' : 'p1';   // 서버가 알려주는 mySide가 있으면 그것을 따름 (좌우 교체 대응)
+const key = qs.get('key') || '';
+const $ = id => document.getElementById(id);
+let sel = null;
+const INVALID = '<div class="wait" style="margin-top:40px">선수용 링크가 올바르지 않거나 만료되었습니다.<br>운영자에게 링크를 다시 받으세요.</div>';
+function render(s) {
+  const ld = $('loading'); if (ld) ld.remove();
+  if (s && (s.mySide === 'p1' || s.mySide === 'p2')) side = s.mySide;
+  if (!key) { document.body.innerHTML = '<div class="wait" style="margin-top:40px">선수용 링크가 올바르지 않습니다.<br>운영자에게 링크를 다시 받으세요.</div>'; return; }
+  $('me').innerHTML = `<b style="color:${side === 'p1' ? '#e8243c' : '#2a7cff'}">${side.toUpperCase()}</b> · ${BP.esc(s[side].name)}`;
+  const cur = s.current, mine = cur && cur.side === side;
+  if (!mine) sel = null;
+  const ms = BP.timeLeft();
+  $('status').innerHTML = mine
+    ? `<div class="turnbar ${side}">내 차례: ${cur.type === 'ban' ? '밴할 캐릭터를 고르세요' : '픽할 캐릭터를 고르세요'}<span class="tm">${ms == null ? '' : Math.ceil(ms / 1000) + 's'}</span></div>`
+    : `<div class="wait">${cur ? `상대(${BP.esc(s[cur.side].name)}) 차례입니다 — ${BP.label(cur)}` : (s.matchWinner ? `경기 종료 · ${BP.esc(s[s.matchWinner].name)} 승리` : `GAME ${s.game} 밴 완료`)}</div>`;
+  $('cgrid').innerHTML = s.chars.filter(c => !s.hidden.includes(c.id)).map(c => {
+    const st = BP.charStatus(s, c.id);
+    const cls = [st.banned && 'banned', st.carried && 'carried', ...st.pickedBy.map(p => 'pk-' + p), sel === c.id && 'sel'].filter(Boolean).join(' ');
+    return `<button class="ctile ${cls}" data-id="${c.id}" ${!st.available || !mine ? 'disabled' : ''}>${BP.portrait(c)}<span class="n">${BP.esc(c.name)}</span></button>`;
+  }).join('');
+  $('confirmBar').style.display = sel ? 'flex' : 'none';
+}
+$('cgrid').onclick = e => { const t = e.target.closest('.ctile'); if (!t || t.disabled) return; sel = t.dataset.id; render(BP.state); };
+$('cancel').onclick = () => { sel = null; render(BP.state); };
+$('ok').onclick = async () => { if (!sel) return; const c = sel; sel = null; await BP.action('select', { char: c, key }).catch(() => {}); };
+BP.onState(render);
+setInterval(() => BP.state && BP.state.current?.side === side && render(BP.state), 1000);
+(async () => {
+  if (!key) return render({});
+  const q = '?key=' + encodeURIComponent(key);
+  let r = null;
+  for (let i = 0; i < 3 && !r; i++) r = await fetch('/api/state' + q, { cache: 'no-store' }).catch(() => null) || (await new Promise(x => setTimeout(x, 1500)), null);
+  if (!r) { $('loading').innerHTML = '서버에 연결할 수 없습니다.<br>운영자에게 서버가 켜져 있는지 확인해 주세요.<br><br><button onclick="location.reload()">다시 시도</button>'; return; }
+  if (r.status === 403) { document.body.innerHTML = INVALID; return; }
+  const initial = await r.json();
+  // 받은 상태로 바로 화면을 그리고, 이후 변경은 롱폴링으로 받음 (SSE를 쓰지 않음 → 터널에서도 동작)
+  BP.connectPoll(q, { initial, onFatal: () => { document.body.innerHTML = INVALID; } });
+})();
+window.addEventListener('error', e => { const ld = $('loading'); if (ld) ld.innerHTML = '화면 오류: ' + BP.esc(e.message) + '<br><button onclick="location.reload()">새로고침</button>'; });
+</script>
+</body>
+</html>

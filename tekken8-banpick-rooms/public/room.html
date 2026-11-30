@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>밴/픽 방</title>
+<link rel="stylesheet" href="/style-panel.css">
+<style>
+  body { padding: 12px; max-width: 1100px; margin: 0 auto; }
+  .muted { color: #8b8f9a; }
+  #conn { display: none; color: #e8243c; margin-bottom: 8px; font-weight: 700; }
+  body.off #conn { display: block; }
+  .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .top .ttl { font-size: 13px; color: #f4c542; letter-spacing: 1px; }
+  .role { margin-left: auto; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+  .role.p1 { background: #5c0b16; border: 1px solid #e8243c; } .role.p2 { background: #0b2457; border: 1px solid #2a7cff; } .role.spec { background: #262a37; }
+  .vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; background: #171a23; border: 1px solid #262a37; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .pl { font-size: 22px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl.p1 { color: #ff6b7d; } .pl.p2 { color: #6aa5ff; text-align: right; }
+  .pl small { display: block; font-size: 12px; font-weight: 500; color: #8b8f9a; }
+  .pl.me::after { content: ' (나)'; font-size: 13px; color: #f4c542; }
+  .sc { font-size: 34px; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
+  .sc small { display: block; font-size: 12px; color: #8b8f9a; font-weight: 500; }
+  .turn { padding: 14px 16px; border-radius: 10px; font-size: 20px; font-weight: 900; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .turn.mine { background: linear-gradient(90deg, #f4c542, #c99a1a); color: #111; animation: glow 1.2s ease-in-out infinite alternate; }
+  @keyframes glow { from { box-shadow: 0 0 0 0 #f4c54200; } to { box-shadow: 0 0 22px 2px #f4c54288; } }
+  .turn.wait { background: #171a23; border: 1px solid #262a37; color: #c9ccd4; }
+  .turn.p1w { border-left: 5px solid #e8243c; } .turn.p2w { border-left: 5px solid #2a7cff; }
+  .turn.result { background: #1d2230; border: 1px solid #f4c542; }
+  .turn.over { background: #2a2410; border: 1px solid #f4c542; color: #f4c542; }
+  .turn .cnt { font-size: 14px; font-weight: 700; opacity: .75; }
+  .turn .btns { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .turn .btns button { font-size: 16px; padding: 10px 16px; font-weight: 700; }
+  .board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .bcol { background: #171a23; border: 1px solid #262a37; border-radius: 10px; padding: 10px; }
+  .bcol h4 { margin: 0 0 8px; font-size: 13px; letter-spacing: 1px; }
+  .bcol.p1 h4 { color: #ff6b7d; } .bcol.p2 h4 { color: #6aa5ff; }
+  .slots { display: flex; gap: 6px; }
+  .slot { position: relative; flex: 1; max-width: 110px; aspect-ratio: 4/5; border-radius: 6px; border: 2px solid #2a2e3c; overflow: hidden; background: #0e1016; }
+  .slot.empty::before { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; color: #333849; font-size: 28px; font-weight: 900; }
+  .slot.next { border-color: #f4c542; box-shadow: 0 0 10px #f4c54277; }
+  .slot .portrait { position: absolute; inset: 0; filter: grayscale(.7) brightness(.8); }
+  .slot .nm { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; text-align: center; background: rgba(0,0,0,.8); padding: 2px; }
+  .slot.filled::after { content: ''; position: absolute; inset: 0; background: linear-gradient(45deg, transparent 47%, #e8243ccc 47%, #e8243ccc 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #e8243ccc 47%, #e8243ccc 53%, transparent 53%); }
+  .cgrid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+  .ctile.carried::after { content: attr(data-g) ' 밴'; background: #7a1a28dd; }
+  .ctile.banned::after { content: 'BAN'; }
+  .sec { background: #171a23; border: 1px solid #262a37; border-radius: 10px; padding: 12px; margin-top: 10px; }
+  .sec h3 { margin: 0 0 8px; font-size: 14px; color: #f4c542; }
+  .hist div { padding: 6px 8px; background: #0e1016; border-radius: 6px; margin-bottom: 4px; font-size: 13px; }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .log { font-size: 12px; color: #9aa0ad; max-height: 180px; overflow: auto; }
+  .log div { padding: 2px 0; border-bottom: 1px solid #1f2330; }
+  #confirmBar { position: sticky; bottom: 0; padding: 10px 0; background: #0e1016; display: none; gap: 8px; z-index: 5; }
+  #confirmBar button { flex: 1; font-size: 18px; padding: 14px; }
+  #confirmBar .sel { flex: 2; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+  #loading { text-align: center; padding: 60px 10px; color: #8b8f9a; font-size: 18px; }
+  @media (max-width: 560px) { .pl { font-size: 17px; } .sc { font-size: 26px; } .turn { font-size: 17px; } .turn .btns { margin-left: 0; width: 100%; } .turn .btns button { flex: 1; } }
+</style>
+</head>
+<body>
+<div id="loading">밴/픽 방을 불러오는 중...</div>
+<div id="app" style="display:none">
+  <div id="conn">● 연결이 끊어졌습니다. 자동으로 다시 연결하는 중...</div>
+  <div class="top"><span class="ttl" id="ttl"></span><span class="role" id="role"></span></div>
+  <div class="vs"><div class="pl p1" id="n1"></div><div class="sc" id="sc"></div><div class="pl p2" id="n2"></div></div>
+  <div class="turn" id="turn"></div>
+  <div class="board">
+    <div class="bcol p1"><h4 id="b1h"></h4><div class="slots" id="b1"></div></div>
+    <div class="bcol p2"><h4 id="b2h"></h4><div class="slots" id="b2"></div></div>
+  </div>
+  <div class="cgrid" id="grid"></div>
+  <div id="confirmBar"><div class="sel" id="selName"></div><button id="cancel">취소</button><button class="primary" id="ok">밴 확정</button></div>
+  <div class="tools">
+    <button id="btnCopy">📋 경과 복사 (디스코드 공유용)</button>
+    <button id="btnUndoBan" style="display:none">↶ 내 마지막 밴 취소</button>
+    <button id="btnUndoGame" style="display:none">↶ 마지막 게임 결과 취소</button>
+    <label class="muted" style="margin-left:auto;display:flex;align-items:center;gap:4px"><input type="checkbox" id="sound" checked> 내 차례 알림음</label>
+  </div>
+  <div class="sec"><h3>게임 기록</h3><div class="hist" id="hist"></div></div>
+  <div class="sec"><h3>진행 로그</h3><div class="log" id="log"></div></div>
+</div>
+<script src="/common.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+const R = qs.get('r') || '', KEY = qs.get('key') || '';
+const $ = id => document.getElementById(id);
+let S = null, sel = null, wasMine = false;
+const fatal = msg => { document.body.innerHTML = `<div id="loading">${U.esc(msg || '유효하지 않은 링크입니다.')}<br>운영자에게 링크를 다시 받으세요.</div>`; };
+const cname = id => (S.chars.find(c => c.id === id) || { name: id }).name;
+const sideName = s => S[s];
+
+function beep() {
+  if (!$('sound').checked) return;
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .18].forEach(d => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + d + .15); o.start(a.currentTime + d); o.stop(a.currentTime + d + .16); }); } catch {}
+}
+
+function render() {
+  const s = S, me = s.mySide, cur = s.current, mine = !!cur && cur.side === me;
+  $('loading').style.display = 'none'; $('app').style.display = '';
+  $('ttl').textContent = `${s.tournament} · ${s.round || ''} · BO${s.rules.bestOf}`;
+  $('role').className = 'role ' + me;
+  $('role').textContent = me === 'spec' ? '관전 중' : `나: ${me.toUpperCase()}`;
+  $('n1').innerHTML = `<small>P1</small>${U.esc(s.p1)}`; $('n2').innerHTML = `<small>P2</small>${U.esc(s.p2)}`;
+  $('n1').classList.toggle('me', me === 'p1'); $('n2').classList.toggle('me', me === 'p2');
+  $('sc').innerHTML = `${s.score.p1} : ${s.score.p2}<small>${s.matchWinner ? '경기 종료' : 'GAME ' + s.game}</small>`;
+
+  // 차례 / 결과 입력
+  const t = $('turn');
+  if (s.matchWinner) {
+    t.className = 'turn over'; t.innerHTML = `🏆 ${U.esc(sideName(s.matchWinner))} 승리 (${s.score.p1}-${s.score.p2}) — 수고하셨습니다!`;
+  } else if (cur) {
+    t.className = 'turn ' + (mine ? 'mine' : 'wait ' + cur.side + 'w');
+    t.innerHTML = mine ? `내 차례: 밴할 캐릭터를 고르세요 <span class="cnt">G${s.game} · ${s.step + 1}/${s.sequence.length}</span>`
+      : `${me === 'spec' ? '' : '상대 '}${U.esc(sideName(cur.side))} 님이 밴하는 중... <span class="cnt">G${s.game} · ${s.step + 1}/${s.sequence.length}</span>`;
+  } else {
+    t.className = 'turn result';
+    t.innerHTML = `G${s.game} 밴 완료! 경기 후 승자를 입력하세요` + (me === 'spec' ? '' :
+      `<div class="btns"><button class="p1" data-win="p1">${U.esc(s.p1)} 승</button><button class="p2" data-win="p2">${U.esc(s.p2)} 승</button></div>`);
+  }
+  document.title = mine ? '▶ 내 차례! 밴/픽' : s.matchWinner ? '경기 종료 · 밴/픽' : '밴/픽 방';
+  if (mine && !wasMine) beep();
+  wasMine = mine; if (!mine) sel = null;
+
+  // 이번 게임 밴 보드
+  for (const side of ['p1', 'p2']) {
+    const n = side === 'p1' ? 1 : 2;
+    $(`b${n}h`).textContent = `${s[side]} · G${s.game} 밴${s.firstSide === side ? ' (선밴)' : ''}`;
+    const idx = s.sequence.map((q, i) => q.side === side ? i : -1).filter(i => i >= 0);
+    $(`b${n}`).innerHTML = idx.map(i => {
+      const a = s.actions[i], c = a && s.chars.find(x => x.id === a.char);
+      return `<div class="slot ${c ? 'filled' : 'empty'} ${i === s.step && !s.matchWinner ? 'next' : ''}">${c ? U.portrait(c) + `<div class="nm">${U.esc(c.name)}</div>` : ''}</div>`;
+    }).join('');
+  }
+
+  // 캐릭터 그리드
+  const banGame = {}; s.history.forEach(h => h.actions.forEach(a => { if (!banGame[a.char]) banGame[a.char] = 'G' + h.game; }));
+  const nowBan = new Set(s.actions.map(a => a.char)), carried = new Set(s.carried);
+  $('grid').innerHTML = s.chars.map(c => {
+    const cls = [nowBan.has(c.id) && 'banned', carried.has(c.id) && 'carried', sel === c.id && 'sel'].filter(Boolean).join(' ');
+    const dis = !mine || nowBan.has(c.id) || carried.has(c.id);
+    return `<button class="ctile ${cls}" data-id="${c.id}" data-g="${banGame[c.id] || ''}" ${dis ? 'disabled' : ''}>${U.portrait(c)}<span class="n">${U.esc(c.name)}</span></button>`;
+  }).join('');
+  $('confirmBar').style.display = sel ? 'flex' : 'none';
+  if (sel) $('selName').textContent = `선택: ${cname(sel)}`;
+
+  // 취소 버튼
+  const last = s.actions[s.actions.length - 1];
+  $('btnUndoBan').style.display = me !== 'spec' && last && last.side === me ? '' : 'none';
+  $('btnUndoGame').style.display = me !== 'spec' && s.history.length && !s.actions.length ? '' : 'none';
+
+  // 기록
+  $('hist').innerHTML = s.history.length ? s.history.map(h => {
+    const b = side => h.actions.filter(a => a.side === side).map(a => cname(a.char)).join(', ') || '-';
+    return `<div><b>G${h.game}</b> 승: <b style="color:${h.winner === 'p1' ? '#ff6b7d' : '#6aa5ff'}">${U.esc(s[h.winner])}</b><br>
+      <span class="muted">${U.esc(s.p1)} 밴: ${U.esc(b('p1'))} / ${U.esc(s.p2)} 밴: ${U.esc(b('p2'))}</span></div>`;
+  }).join('') : '<span class="muted">아직 끝난 게임이 없습니다.</span>';
+  $('log').innerHTML = s.log.slice().reverse().map(l => `<div>${new Date(l.t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} · ${U.esc(l.text)}${l.who === 'admin' ? ' <span style="color:#f4c542">(운영자)</span>' : ''}</div>`).join('');
+}
+
+// 디스코드 공유용 텍스트
+function summary() {
+  const s = S, L = [];
+  L.push(`[${s.round || '경기'}] ${s.p1} ${s.score.p1} : ${s.score.p2} ${s.p2}${s.matchWinner ? ` — ${s[s.matchWinner]} 승리` : ''}`);
+  s.history.forEach(h => {
+    const b = side => h.actions.filter(a => a.side === side).map(a => cname(a.char)).join(', ');
+    L.push(`G${h.game} (승: ${s[h.winner]}) | ${s.p1} 밴: ${b('p1')} | ${s.p2} 밴: ${b('p2')}`);
+  });
+  if (!s.matchWinner && s.actions.length) {
+    const b = side => s.actions.filter(a => a.side === side).map(a => cname(a.char)).join(', ') || '-';
+    L.push(`G${s.game} 진행 중 | ${s.p1} 밴: ${b('p1')} | ${s.p2} 밴: ${b('p2')}`);
+  }
+  return L.join('\n');
+}
+
+const act = (op, p = {}) => U.post('/api/room/action', { r: R, key: KEY, op, ...p }).catch(() => {});
+$('grid').onclick = e => { const t = e.target.closest('.ctile'); if (!t || t.disabled) return; sel = t.dataset.id; render(); };
+$('cancel').onclick = () => { sel = null; render(); };
+$('ok').onclick = () => { if (!sel) return; const c = sel; sel = null; render(); act('select', { char: c }); };
+$('turn').onclick = e => {
+  const b = e.target.closest('[data-win]'); if (!b) return;
+  if (confirm(`G${S.game} 결과를 "${S[b.dataset.win]} 승"으로 입력할까요?`)) act('gameWin', { side: b.dataset.win });
+};
+$('btnUndoBan').onclick = () => confirm('마지막 밴을 취소할까요?') && act('undoBan');
+$('btnUndoGame').onclick = () => confirm('마지막 게임 결과를 취소할까요?') && act('undoGame');
+$('btnCopy').onclick = () => U.copy(summary());
+
+(async () => {
+  if (!R || !KEY) return fatal('링크가 올바르지 않습니다.');
+  let rev = -1;
+  U.poll(() => `/api/room/poll?r=${encodeURIComponent(R)}&key=${encodeURIComponent(KEY)}&rev=${rev}&t=${Date.now()}`, {
+    onData: d => { if (d.rev !== rev) { rev = d.rev; S = d; render(); } },
+    onFatal: fatal,
+    onConn: ok => document.body.classList.toggle('off', !ok),
+  });
+})();
+window.addEventListener('error', e => { const l = $('loading'); if (l && l.style.display !== 'none') l.innerHTML = '화면 오류: ' + U.esc(e.message) + '<br><button onclick="location.reload()">새로고침</button>'; });
+</script>
+</body>
+</html>
