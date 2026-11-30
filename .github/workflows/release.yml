@@ -1,0 +1,69 @@
+# 자동 릴리스 (ADR-0006)
+# CHANGELOG.md 맨 위의 "## vX.Y" 버전이 아직 Release로 없으면
+# 배포용 zip을 만들고 GitHub Release를 자동으로 만듭니다.
+name: 자동 릴리스
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - CHANGELOG.md
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 버전·변경 내용 읽기
+        id: ver
+        run: |
+          VER=$(grep -m1 -oE '^## v[0-9]+(\.[0-9]+)+' CHANGELOG.md | sed 's/^## //')
+          if [ -z "$VER" ]; then echo "CHANGELOG.md에서 버전을 찾지 못했습니다."; exit 1; fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          {
+            echo "## $VER 업데이트"
+            echo
+            echo "**내려받기:** 아래 \`tekken8-banpick-kit-$VER.zip\` → 압축 풀기 → \`사용설명서.html\`부터 열어 주세요."
+            echo
+            awk '/^## v/{if(f)exit; f=1; next} f{print}' CHANGELOG.md
+            echo
+            echo "필요: Windows, Node.js 22 이상, cloudflared. 자세한 내용은 CHANGELOG.md"
+          } > notes.md
+          cat notes.md
+
+      - name: 이미 있는 버전인지 확인
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.ver.outputs.version }}" >/dev/null 2>&1; then
+            echo "${{ steps.ver.outputs.version }} Release가 이미 있어서 건너뜁니다."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 배포용 zip 만들기
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          ZIP="tekken8-banpick-kit-${{ steps.ver.outputs.version }}.zip"
+          git archive --format=zip --prefix=tekken8-banpick-kit/ -o "$ZIP" HEAD -- . ':(exclude).github'
+          unzip -l "$ZIP" | tail -1
+          if unzip -l "$ZIP" | grep -E '/\.env$|state\.json|discord-config\.json|/logs/|cloudflared\.exe'; then
+            echo "개인정보·비밀 파일이 들어 있어 중단합니다."; exit 1
+          fi
+
+      - name: Release 만들기
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          gh release create "$V" "tekken8-banpick-kit-$V.zip" \
+            --target "${{ github.sha }}" --title "$V 업데이트" --notes-file notes.md --latest
