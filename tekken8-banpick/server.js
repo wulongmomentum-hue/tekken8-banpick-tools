@@ -83,6 +83,7 @@ function defaultState() {
     keys: newKeys(),
     roster: [],             // 디스코드 명단 [{ name, value, id, label, note }]
     discordTrash: [],       // 삭제할 디스코드 채널 ID        // 선수 링크용 비밀키 (외부에 노출되지 않음)
+    scoreboard: { skin: 'default', showRound: true },   // 경기 중 점수판 (ADR-0007)
     rev: 0,
   };
 }
@@ -97,6 +98,7 @@ try {
 if (!state.keys || !state.keys.p1) state.keys = newKeys();
 if (!state.roster) state.roster = [];
 if (!state.discordTrash) state.discordTrash = [];
+if (!state.scoreboard) state.scoreboard = { skin: 'default', showRound: true };
 
 let saveTimer = null;
 function save() {
@@ -270,6 +272,14 @@ const handlers = {
     resetGame();
   },
   setRules(r) { state.rules = { ...state.rules, ...r }; },
+  setScoreboard({ skin, showRound }) {
+    if (skin !== undefined) {
+      skin = String(skin);
+      if (skin !== 'default' && !listSkins().some(k => k.id === skin)) throw new Error('스킨 폴더를 찾을 수 없습니다: ' + skin);
+      state.scoreboard.skin = skin;
+    }
+    if (showRound !== undefined) state.scoreboard.showRound = !!showRound;
+  },
   setTimer({ duration }) { state.timer.duration = Math.max(0, Number(duration) || 0); },
   timerStart() { startTurnTimer(); },
   timerStop() {
@@ -398,6 +408,40 @@ function failKey(req) {
 // 외부(선수)에게 허용되는 경로. /events, /api/state 는 키가 있어야 함
 const REMOTE_OK = new Set(['/player.html', '/common.js', '/style-panel.css', '/events', '/api/state', '/api/poll', '/api/action', '/favicon.ico']);
 
+// ---------- 경기 중 점수판 스킨 (ADR-0007) ----------
+// public/skins/<폴더>/ 에 아래 PNG를 넣으면 스킨으로 인식. 권장 크기(px, 1920×1080 화면 기준)는 대략 맞추면 됨 (칸 크기에 맞춰 늘이거나 줄여서 표시)
+const SKIN_FILES = {
+  'BoxTeam1p.png': { w: 478, h: 48, label: '왼쪽 선수 이름 칸', need: true },
+  'BoxTeam2p.png': { w: 478, h: 48, label: '오른쪽 선수 이름 칸', need: true },
+  'BoxScore1p.png': { w: 170, h: 70, label: '왼쪽 점수 칸', need: true },
+  'BoxScore2p.png': { w: 170, h: 70, label: '오른쪽 점수 칸', need: true },
+  'BoxStage.png': { w: 528, h: 70, label: '가운데 대회 이름 칸', need: true },
+  'mask-rounds.png': { w: 1920, h: 80, label: '라운드 표시 가림 방지 마스크 (선택)', need: false },
+};
+const SKINS_DIR = path.join(PUBLIC, 'skins');
+function pngSize(file) {
+  try {
+    const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(24); fs.readSync(fd, b, 0, 24, 0); fs.closeSync(fd);
+    if (b.toString('latin1', 1, 4) !== 'PNG') return null;
+    return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  } catch { return null; }
+}
+function listSkins() {
+  let dirs = [];
+  try { dirs = fs.readdirSync(SKINS_DIR, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch {}
+  return dirs.sort().map(id => {
+    const dir = path.join(SKINS_DIR, id);
+    let meta = {};
+    try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'skin.json'), 'utf8')); } catch {}
+    const files = Object.entries(SKIN_FILES).map(([f, g]) => {
+      const size = fs.existsSync(path.join(dir, f)) ? pngSize(path.join(dir, f)) : null;
+      const off = size && (Math.abs(size.w / g.w - 1) > 0.25 || Math.abs(size.h / g.h - 1) > 0.25);
+      return { file: f, label: g.label, need: g.need, guide: `${g.w}×${g.h}`, size: size ? `${size.w}×${size.h}` : null, off: !!off };
+    });
+    return { id, name: String(meta.name || id).slice(0, 40), files, ok: files.filter(x => x.need).every(x => x.size) };
+  });
+}
+
 function json(res, code, obj) { res.writeHead(code, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
 
 // ---------- Cloudflare 터널 (온라인 모드) — 임시 주소/고정 주소는 .env의 TUNNEL_MODE로 선택 ----------
@@ -463,6 +507,11 @@ const server = http.createServer(async (req, res) => {
     pollers.add(waiter);
     req.on('close', () => { pollers.delete(waiter); clearTimeout(t); });
     return;
+  }
+  // 운영자 전용: 점수판 스킨 목록 (public/skins)
+  if (url.pathname === '/api/skins') {
+    if (!local) return json(res, 403, { ok: false });
+    return json(res, 200, { ok: true, skins: listSkins() });
   }
   // 운영자 전용: 선수 링크 (비밀키 포함)
   if (url.pathname === '/api/links') {

@@ -100,6 +100,12 @@ Cloudflare의 무료 터널을 이용해 방송 PC에 `https://xxxx.trycloudflar
 - `?lang=ko` 캐릭터 이름 한글 표시
 - `?history=0` 이전 게임 밴 기록 숨김
 
+### 경기 중 점수판
+`http://localhost:3000/scoreboard.html` (1920×1080) — 게임 화면 맨 위에 선수 이름 · 점수 · 대회 이름 표시.
+스킨은 운영자 화면 **📊 경기 중 점수판**에서 선택. 내 PNG 스킨 넣는 법과 권장 크기: `public/skins/README.md`
+- `?skin=폴더이름` 이 장면만 다른 스킨 (`?skin=default` 기본 디자인)
+- `?round=0` 대회 이름 칸에 라운드 숨김 · `?rounds=0` 스킨의 라운드 마스크 끄기
+
 ## 진행 순서 (기본 룰: 3판 2선승, 게임마다 밴 6회)
 1. **대진표 가져오기**: Tonamel 대회 주소를 넣고 **Tonamel에서 대진 가져오기** (아래 "Tonamel 연동" 참고)
    - 예비용: 대진을 직접 붙여넣기 (`A vs B`, `라운드,A,B`, 탭 구분, `# 라운드명` 헤더 줄, JSON)
@@ -117,4 +123,5 @@ Cloudflare의 무료 터널을 이용해 방송 PC에 `https://xxxx.trycloudflar
 - 로스터: `config/characters.json` (DLC 추가 시 여기에 한 줄 추가)
 - 캐릭터 이미지: `public/img/characters/<id>.webp` (png, jpg도 가능)
 - 색상과 레이아웃: `public/overlay.html` 맨 위의 `:root` CSS 변수
+- 경기 중 점수판 스킨: `public/skins/<폴더>/` 에 PNG (`public/skins/README.md`)
 - 상태는 `state.json`에 저장되므로 서버를 재시작해도 유지됩니다

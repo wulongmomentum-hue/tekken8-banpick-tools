@@ -16,3 +16,8 @@ _unused/
 cloudflared.exe
 cloudflared
 
+
+# 사용자가 넣은 점수판 스킨 (다른 사람 그림일 수 있어 올리지 않음, ADR-0007)
+public/skins/*
+!public/skins/README.md
+!public/skins/sample-guide/

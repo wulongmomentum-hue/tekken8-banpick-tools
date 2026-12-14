@@ -184,6 +184,25 @@ Round 2, 이영희, 박민수
     </div>
 
     <div class="card">
+      <h2>📊 경기 중 점수판</h2>
+      <p class="muted" style="margin:0 0 8px">게임 화면 맨 위에 선수 이름 · 점수 · 대회 이름을 띄웁니다. 이름·점수는 ③ 경기 정보를 그대로 씁니다.<br>OBS 주소: <a href="/scoreboard.html" target="_blank" id="sbUrl" style="word-break:break-all"></a></p>
+      <div class="row"><label>스킨</label><select id="sbSkin" class="grow"></select><button id="sbReload" title="skins 폴더를 다시 읽기">🔄</button></div>
+      <div class="row"><label></label><label style="min-width:0"><input type="checkbox" id="sbRound"> 대회 이름 칸에 라운드도 표시</label></div>
+      <div id="sbInfo" class="muted"></div>
+      <details style="margin-top:6px"><summary class="muted">내 PNG 스킨 넣는 법</summary>
+        <p class="muted" style="margin:6px 0">1. <code>public/skins/</code> 안에 새 폴더를 만듭니다 (예: <code>my-skin</code>).<br>
+        2. 아래 이름으로 PNG를 넣습니다. 크기는 대략 맞으면 되고, 칸 크기에 맞춰 늘이거나 줄여서 보여 줍니다.<br>
+        3. 🔄을 누르고 스킨 목록에서 고릅니다. 자세한 안내와 크기 견본: <code>public/skins/README.md</code>, <code>public/skins/sample-guide/</code></p>
+        <table class="muted" style="font-size:12px;border-collapse:collapse">
+          <tr><td>BoxTeam1p · 2p.png</td><td>&nbsp;이름 칸</td><td>&nbsp;478×48</td></tr>
+          <tr><td>BoxScore1p · 2p.png</td><td>&nbsp;점수 칸</td><td>&nbsp;170×70</td></tr>
+          <tr><td>BoxStage.png</td><td>&nbsp;대회 이름 칸</td><td>&nbsp;528×70</td></tr>
+          <tr><td>mask-rounds.png (선택)</td><td>&nbsp;라운드 가림 방지</td><td>&nbsp;1920×80</td></tr>
+        </table>
+      </details>
+    </div>
+
+    <div class="card">
       <details><summary><b>로스터 관리</b> <span class="muted">— 체크 해제 시 숨김</span></summary>
         <div class="roster" id="roster" style="margin-top:8px"></div>
         <p class="muted">캐릭터 추가/수정: <code>config/characters.json</code><br>이미지: <code>public/img/characters/&lt;id&gt;.png</code></p>
@@ -421,6 +440,7 @@ $('links').innerHTML = [
   ['/overlay.html?grid=0&transparent=1', '그리드 없이 양측 패널만'],
   ['/overlay.html?compact=1&transparent=1', '하단 바 (게임 화면 위)'],
   ['/overlay.html?lang=ko', '한글 캐릭터명'],
+  ['/scoreboard.html', '경기 중 점수판 (게임 화면 맨 위)'],
 ].map(([u, t]) => `<div class="muted">${t}</div><a href="${u}" target="_blank">${base}${u}</a>`).join('');
 let linksKey = '';
 async function loadLinks() {
@@ -450,6 +470,34 @@ $('playerLinks').onclick = async e => {
   if (b.id === 'btnRotate' && confirm('기존 선수 링크가 더 이상 작동하지 않습니다. 재발급할까요?')) { await A('rotateKeys'); loadLinks(); }
 };
 loadLinks();
+
+// ---------- 경기 중 점수판 (ADR-0007) ----------
+let SKINS = [];
+$('sbUrl').textContent = location.origin + '/scoreboard.html';
+async function loadSkins() {
+  const r = await fetch('/api/skins', { headers: { 'x-bp': '1' } }).then(r => r.json()).catch(() => null);
+  SKINS = (r && r.skins) || [];
+  renderSkins(BP.state);
+}
+function renderSkins(s) {
+  if (!s) return;
+  const cur = (s.scoreboard && s.scoreboard.skin) || 'default';
+  const opts = [['default', '기본 디자인 (사선 패널)']].concat(SKINS.map(k => [k.id, `${k.name}${k.ok ? '' : ' (그림 부족)'}`]));
+  if (cur !== 'default' && !SKINS.some(k => k.id === cur)) opts.push([cur, `${cur} (폴더 없음)`]);
+  const html = opts.map(([v, t]) => `<option value="${BP.esc(v)}"${v === cur ? ' selected' : ''}>${BP.esc(t)}</option>`).join('');
+  if ($('sbSkin').innerHTML !== html) $('sbSkin').innerHTML = html;
+  $('sbRound').checked = !s.scoreboard || s.scoreboard.showRound !== false;
+  const k = SKINS.find(x => x.id === cur);
+  $('sbInfo').innerHTML = !k ? '' : k.files.map(f => {
+    const st = !f.size ? (f.need ? '<span style="color:#ff7a8a">없음</span>' : '없음') : f.off ? `<span style="color:#f5c542">${f.size} (권장 ${f.guide}, 비율이 달라 늘어나 보일 수 있음)</span>` : `<span style="color:#5fd38d">${f.size} ✓</span>`;
+    return `<div>${BP.esc(f.file)} — ${st}</div>`;
+  }).join('') + (k.ok ? '' : '<div>없는 그림 자리는 비워 두고 글자만 표시합니다.</div>');
+}
+$('sbSkin').onchange = async () => { await A('setScoreboard', { skin: $('sbSkin').value }); };
+$('sbRound').onchange = async () => { await A('setScoreboard', { showRound: $('sbRound').checked }); };
+$('sbReload').onclick = async () => { await loadSkins(); BP.toast('스킨 목록을 다시 읽었습니다'); };
+BP.onState(s => renderSkins(s));
+loadSkins();
 
 // ---------- 디스코드 ----------
 let DC = null, dcDirty = false;

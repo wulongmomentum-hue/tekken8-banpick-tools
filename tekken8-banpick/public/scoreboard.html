@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>경기 중 점수판</title>
+<!--
+  경기 중 점수판 (ADR-0007) — OBS 브라우저 소스 1920×1080, 게임 화면 맨 위에 겹쳐 씁니다.
+  스킨: 운영자 화면 "경기 중 점수판"에서 고르거나 주소 끝에 ?skin=폴더이름 (기본 디자인은 ?skin=default)
+  내 PNG 스킨 넣는 법·권장 크기: public/skins/README.md
+  주소 옵션: ?round=0 (대회 이름 칸에 라운드 숨김)  ?rounds=0 (내 스킨의 라운드 마스크 끄기)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; color: #fff; }
+  body.disconnected::after { content: '● OFFLINE'; position: fixed; right: 12px; bottom: 8px; color: #f55; font-size: 14px; }
+  .board { position: absolute; left: 0; top: 0; width: 1920px; height: 80px; display: none; }
+  .board.on { display: block; }
+  .t { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+
+  /* ===== 기본 디자인 (사선 패널) ===== */
+  #def .team { top: 0; height: 46px; width: 470px; font-weight: 900; font-size: 32px; letter-spacing: 1px; padding: 0 24px; box-sizing: border-box; }
+  #def .team.l { left: 190px; background: linear-gradient(90deg, transparent 0, var(--c1) 30%, #14070b 100%); clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); }
+  #def .team.r { right: 190px; background: linear-gradient(270deg, transparent 0, var(--c2) 30%, #070b14 100%); clip-path: polygon(0 0, 96% 0, 100% 100%, 4% 100%); }
+  #def .score { top: 0; width: 96px; height: 54px; background: #0b0c10; font-weight: 900; font-size: 40px; z-index: 2; }
+  #def .score.l { left: 630px; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); box-shadow: inset 0 -4px 0 var(--a1); }
+  #def .score.r { right: 630px; clip-path: polygon(0 0, 88% 0, 100% 100%, 12% 100%); box-shadow: inset 0 -4px 0 var(--a2); }
+  #def .title { top: 0; left: 50%; transform: translateX(-50%); width: 420px; height: 38px; padding: 0 30px; box-sizing: border-box; color: #f2d27a; font-weight: 700; font-size: 20px; letter-spacing: 2px;
+    background: linear-gradient(180deg, #0b0c10, #16181f); clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%); }
+  #def { --c1: #b3122c; --c2: #1446c4; --a1: #e0213f; --a2: #2f6bff; }
+
+  /* ===== 내 PNG 스킨 (public/skins/<폴더>/) — 자리는 1920×1080 기준 고정, 그림은 칸 크기에 맞춰 늘이거나 줄임 ===== */
+  #png img { position: absolute; top: 0; }
+  #png img.hide { display: none; }
+  #png .tm { width: 478px; height: 48px; } #png .sc { width: 170px; height: 70px; z-index: 2; } #png .st { left: 696px; width: 528px; height: 70px; z-index: 1; }
+  #png .t { z-index: 3; color: var(--text, #fff); text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 2px 2px 6px #000; }
+  #png .tn { top: 0; width: 450px; height: 48px; font-weight: 900; font-size: 34px; }
+  #png .sn { top: 0; width: 170px; height: 70px; font-weight: 900; font-size: 44px; color: var(--score, var(--text, #fff)); }
+  #png .ttl { left: 760px; top: -4px; width: 400px; height: 44px; font-weight: 900; font-size: 21px; color: var(--title, var(--text, #fff)); }
+  #png.mask { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+</style></head>
+<body>
+<div class="board" id="def">
+  <div class="t team l" id="d_n1"></div><div class="t score l" id="d_s1"></div>
+  <div class="t title" id="d_t"></div>
+  <div class="t score r" id="d_s2"></div><div class="t team r" id="d_n2"></div>
+</div>
+<div class="board" id="png">
+  <img class="tm" data-f="BoxTeam1p.png" style="left:189px" alt=""><img class="tm" data-f="BoxTeam2p.png" style="left:1253px" alt="">
+  <img class="st" data-f="BoxStage.png" alt="">
+  <img class="sc" data-f="BoxScore1p.png" style="left:596px" alt=""><img class="sc" data-f="BoxScore2p.png" style="left:1154px" alt="">
+  <div class="t tn" id="p_n1" style="left:204px"></div><div class="t tn" id="p_n2" style="left:1266px"></div>
+  <div class="t sn" id="p_s1" style="left:596px"></div><div class="t sn" id="p_s2" style="left:1154px"></div>
+  <div class="t ttl" id="p_t"></div>
+</div>
+<script src="/common.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+let loadedSkin = null;
+
+// 글자가 칸보다 길면 글자 크기를 줄여서 맞춤
+function fit(el, text, px, min) {
+  el.textContent = text;
+  el.style.fontSize = px + 'px';
+  for (let f = px; f > min && el.scrollWidth > el.clientWidth; f -= 2) el.style.fontSize = (f - 2) + 'px';
+}
+
+// 내 PNG 스킨 불러오기: 없는 그림은 숨기고 글자만 표시, skin.json(선택)으로 글자 색 지정
+async function loadPngSkin(id) {
+  const base = '/skins/' + encodeURIComponent(id) + '/';
+  const box = $('png');
+  box.querySelectorAll('img').forEach(im => { im.classList.remove('hide'); im.onerror = () => im.classList.add('hide'); im.src = base + im.dataset.f + '?v=' + Date.now(); });
+  box.classList.remove('mask'); box.style.webkitMaskImage = box.style.maskImage = '';
+  if (Q.get('rounds') !== '0') {
+    const mk = new Image();
+    mk.onload = () => { box.classList.add('mask'); box.style.webkitMaskImage = box.style.maskImage = `url(${mk.src})`; };
+    mk.src = base + 'mask-rounds.png?v=' + Date.now();
+  }
+  ['--text', '--score', '--title'].forEach(k => box.style.removeProperty(k));
+  try {
+    const meta = await fetch(base + 'skin.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {});
+    if (meta.textColor) box.style.setProperty('--text', meta.textColor);
+    if (meta.scoreColor) box.style.setProperty('--score', meta.scoreColor);
+    if (meta.titleColor) box.style.setProperty('--title', meta.titleColor);
+  } catch {}
+}
+
+BP.onState(s => {
+  const sb = s.scoreboard || {};
+  const skin = Q.get('skin') || sb.skin || 'default';
+  const usePng = skin !== 'default';
+  if (usePng && loadedSkin !== skin) { loadedSkin = skin; loadPngSkin(skin); }
+  $('def').classList.toggle('on', !usePng);
+  $('png').classList.toggle('on', usePng);
+
+  const showRound = Q.get('round') === '0' ? false : sb.showRound !== false;
+  const title = [s.tournament, showRound ? s.round : ''].filter(Boolean).join(' · ');
+  if (usePng) {
+    fit($('p_n1'), s.p1.name, 34, 16); fit($('p_n2'), s.p2.name, 34, 16);
+    $('p_s1').textContent = s.p1.score; $('p_s2').textContent = s.p2.score;
+    fit($('p_t'), title, 21, 13);
+  } else {
+    fit($('d_n1'), s.p1.name, 32, 16); fit($('d_n2'), s.p2.name, 32, 16);
+    $('d_s1').textContent = s.p1.score; $('d_s2').textContent = s.p2.score;
+    fit($('d_t'), title, 20, 12);
+  }
+});
+BP.connect();
+</script>
+</body></html>
