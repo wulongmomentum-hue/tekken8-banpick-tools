@@ -31,3 +31,4 @@
 - 2026-12-01: GitHub(wulongmomentum-hue/tekken8-banpick-tools)에 v1.1 올림 — 기존 v1.0 기록은 새로 시작(백업: `배포본/github-backup/tekken8-banpick-tools-v1.0-backup.bundle`), 저장소 구조를 배포본과 같게 바꾸고 `dev-tools/`(실제 ID 포함)는 제외, `CHANGELOG.md` 추가, 옛 `작업기록.md`는 `docs/작업기록-v1.0.md`로 이동
 - 2026-12-01: 저장소 Public 전환·Release v1.1 생성 (사용자 직접). 이후 버전은 CHANGELOG 갱신만으로 Release가 자동 생성되도록 GitHub Actions 추가 (ADR-0006)
 - 2026-12-15: 방송용에 경기 중 점수판(`/scoreboard.html`) 추가 — 기본 디자인(사선 패널, CSS) + `public/skins/`에 내 PNG 스킨 넣기, 크기 안내 견본·운영자 화면 크기 확인 (ADR-0007). 수정 전 파일은 `tekken8-banpick/_unused/2026-12-15_점수판추가전/`
+- 2026-12-15: v1.2 GitHub 업로드 (Release는 자동 생성). OBS 실제 위치 확인은 다음 방송 때
