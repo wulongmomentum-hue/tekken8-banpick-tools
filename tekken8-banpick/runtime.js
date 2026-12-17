@@ -90,9 +90,13 @@ function createTunnel({ root, port, extraCandidates = [], logLine = () => {}, on
     const bin = candidates[i];
     if (!bin) return set({ status: 'error', message: 'cloudflared 프로그램을 찾을 수 없습니다. 사용설명서의 "cloudflared 준비"를 참고해 설치하거나 cloudflared.exe를 프로그램 폴더에 넣어 주세요.' }, '  ✖ cloudflared 프로그램을 찾을 수 없습니다.');
     if (bin.includes(path.sep) && !fs.existsSync(bin)) return tryBin(i + 1);
+    // 연결 방식: 기본 http2(TCP). cloudflared 기본값인 QUIC(UDP)은 일부 Windows PC · 네트워크에서
+    // "datagram manager error … wsasendto: … lacked sufficient buffer space" 오류로 대회 중에 끊긴다 (v1.3, ADR-0008).
+    // .env 의 TUNNEL_PROTOCOL=quic 으로 되돌릴 수 있음.
+    const proto = /^(quic|http2|auto)$/i.test(String(process.env.TUNNEL_PROTOCOL || '').trim()) ? String(process.env.TUNNEL_PROTOCOL).trim().toLowerCase() : 'http2';
     const args = cfg.mode === 'named'
-      ? ['tunnel', '--no-autoupdate', 'run']                                   // 토큰은 명령줄이 아닌 환경 변수로 전달 (작업 관리자 등에 노출 방지)
-      : ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`];
+      ? ['tunnel', '--no-autoupdate', '--protocol', proto, 'run']                // 토큰은 명령줄이 아닌 환경 변수로 전달 (작업 관리자 등에 노출 방지)
+      : ['tunnel', '--no-autoupdate', '--protocol', proto, '--url', `http://127.0.0.1:${port}`];
     const env = cfg.mode === 'named' ? { ...process.env, TUNNEL_TOKEN: cfg.token } : process.env;
     const p = spawn(bin, args, { windowsHide: true, env });
     let started = false, buf = '', authError = false;
