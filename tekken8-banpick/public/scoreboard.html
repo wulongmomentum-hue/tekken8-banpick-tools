@@ -5,6 +5,8 @@
   스킨: 운영자 화면 "경기 중 점수판"에서 고르거나 주소 끝에 ?skin=폴더이름 (기본 디자인은 ?skin=default)
   내 PNG 스킨 넣는 법·권장 크기: public/skins/README.md
   주소 옵션: ?round=0 (대회 이름 칸에 라운드 숨김)  ?rounds=0 (내 스킨의 라운드 마스크 끄기)
+            ?anim=slide | drop | 0 (등장 애니메이션: 양옆에서 / 위에서 / 없음, ADR-0009)
+  등장 애니메이션은 OBS에서 이 소스가 화면에 나타날 때(장면 전환·눈 아이콘)와 페이지를 처음 열 때 재생됩니다.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@700;900&display=swap" rel="stylesheet">
@@ -36,20 +38,34 @@
   #png .sn { top: 0; width: 170px; height: 70px; font-weight: 900; font-size: 44px; color: var(--score, var(--text, #fff)); }
   #png .ttl { left: 760px; top: -4px; width: 400px; height: 44px; font-weight: 900; font-size: 21px; color: var(--title, var(--text, #fff)); }
   #png.mask { -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+
+  /* ===== 등장 애니메이션 (ADR-0009) — body.play-slide / body.play-drop 이 붙을 때 한 번 재생 ===== */
+  @keyframes inL { from { transform: translateX(-560px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes inR { from { transform: translateX(560px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes inS { from { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } to { transform: none; opacity: 1; } }
+  @keyframes inT { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes inTc { from { transform: translateX(-50%) translateY(-40px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+  @keyframes drop { from { transform: translateY(-90px); opacity: 0; } to { transform: none; opacity: 1; } }
+  body.play-slide .gL { animation: inL .7s cubic-bezier(.2,.8,.2,1) both; }
+  body.play-slide .gR { animation: inR .7s cubic-bezier(.2,.8,.2,1) both; }
+  body.play-slide .gS { animation: inS .5s ease-out .45s both; }
+  body.play-slide .gT { animation: inT .5s ease-out .6s both; }
+  body.play-slide #def .gT { animation-name: inTc; }
+  body.play-drop .board.on { animation: drop .8s cubic-bezier(.2,.8,.2,1) both; }
 </style></head>
 <body>
 <div class="board" id="def">
-  <div class="t team l" id="d_n1"></div><div class="t score l" id="d_s1"></div>
-  <div class="t title" id="d_t"></div>
-  <div class="t score r" id="d_s2"></div><div class="t team r" id="d_n2"></div>
+  <div class="t team l gL" id="d_n1"></div><div class="t score l gS" id="d_s1"></div>
+  <div class="t title gT" id="d_t"></div>
+  <div class="t score r gS" id="d_s2"></div><div class="t team r gR" id="d_n2"></div>
 </div>
 <div class="board" id="png">
-  <img class="tm" data-f="BoxTeam1p.png" style="left:189px" alt=""><img class="tm" data-f="BoxTeam2p.png" style="left:1253px" alt="">
-  <img class="st" data-f="BoxStage.png" alt="">
-  <img class="sc" data-f="BoxScore1p.png" style="left:596px" alt=""><img class="sc" data-f="BoxScore2p.png" style="left:1154px" alt="">
-  <div class="t tn" id="p_n1" style="left:204px"></div><div class="t tn" id="p_n2" style="left:1266px"></div>
-  <div class="t sn" id="p_s1" style="left:596px"></div><div class="t sn" id="p_s2" style="left:1154px"></div>
-  <div class="t ttl" id="p_t"></div>
+  <img class="tm gL" data-f="BoxTeam1p.png" style="left:189px" alt=""><img class="tm gR" data-f="BoxTeam2p.png" style="left:1253px" alt="">
+  <img class="st gT" data-f="BoxStage.png" alt="">
+  <img class="sc gS" data-f="BoxScore1p.png" style="left:596px" alt=""><img class="sc gS" data-f="BoxScore2p.png" style="left:1154px" alt="">
+  <div class="t tn gL" id="p_n1" style="left:204px"></div><div class="t tn gR" id="p_n2" style="left:1266px"></div>
+  <div class="t sn gS" id="p_s1" style="left:596px"></div><div class="t sn gS" id="p_s2" style="left:1154px"></div>
+  <div class="t ttl gT" id="p_t"></div>
 </div>
 <script src="/common.js"></script>
 <script>
@@ -84,13 +100,36 @@ async function loadPngSkin(id) {
   } catch {}
 }
 
+
+// ---------- 등장 애니메이션 (ADR-0009) ----------
+let animMode = 'slide', lastPlay = 0, lastReplay = null, firstState = true;
+function play() {
+  if (animMode === 'none') return;
+  const now = Date.now();
+  if (now - lastPlay < 300) return;          // 신호가 겹쳐 오면 한 번만
+  lastPlay = now;
+  document.body.classList.remove('play-slide', 'play-drop');
+  void document.body.offsetWidth;            // 애니메이션 다시 시작
+  document.body.classList.add('play-' + animMode);
+}
+// OBS 브라우저 소스가 보내는 신호: 소스가 보이기 시작 / 장면이 방송 화면에 나옴
+window.addEventListener('obsSourceVisibleChanged', e => { if (e.detail && e.detail.visible) play(); });
+window.addEventListener('obsSourceActiveChanged', e => { if (e.detail && e.detail.active) play(); });
+
 BP.onState(s => {
   const sb = s.scoreboard || {};
+  const qa = Q.get('anim');
+  animMode = qa === '0' ? 'none' : (qa === 'slide' || qa === 'drop') ? qa : (sb.anim || 'slide');
   const skin = Q.get('skin') || sb.skin || 'default';
   const usePng = skin !== 'default';
+  const switched = usePng !== $('png').classList.contains('on');
   if (usePng && loadedSkin !== skin) { loadedSkin = skin; loadPngSkin(skin); }
   $('def').classList.toggle('on', !usePng);
   $('png').classList.toggle('on', usePng);
+  // 처음 열릴 때 · 스킨 종류가 바뀔 때 · 운영자 화면 [▶ 미리보기]를 누를 때 재생
+  const rp = sb.replay || 0;
+  if (firstState || switched || (lastReplay !== null && rp !== lastReplay)) play();
+  firstState = false; lastReplay = rp;
 
   const showRound = Q.get('round') === '0' ? false : sb.showRound !== false;
   const title = [s.tournament, showRound ? s.round : ''].filter(Boolean).join(' · ');

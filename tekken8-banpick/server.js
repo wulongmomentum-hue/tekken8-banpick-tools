@@ -83,7 +83,7 @@ function defaultState() {
     keys: newKeys(),
     roster: [],             // 디스코드 명단 [{ name, value, id, label, note }]
     discordTrash: [],       // 삭제할 디스코드 채널 ID        // 선수 링크용 비밀키 (외부에 노출되지 않음)
-    scoreboard: { skin: 'default', showRound: true },   // 경기 중 점수판 (ADR-0007)
+    scoreboard: { skin: 'default', showRound: true, anim: 'slide', replay: 0 },   // 경기 중 점수판 (ADR-0007, 등장 애니메이션 ADR-0009)
     rev: 0,
   };
 }
@@ -99,6 +99,8 @@ if (!state.keys || !state.keys.p1) state.keys = newKeys();
 if (!state.roster) state.roster = [];
 if (!state.discordTrash) state.discordTrash = [];
 if (!state.scoreboard) state.scoreboard = { skin: 'default', showRound: true };
+if (!state.scoreboard.anim) state.scoreboard.anim = 'slide';
+if (!state.scoreboard.replay) state.scoreboard.replay = 0;
 
 let saveTimer = null;
 function save() {
@@ -272,7 +274,11 @@ const handlers = {
     resetGame();
   },
   setRules(r) { state.rules = { ...state.rules, ...r }; },
-  setScoreboard({ skin, showRound }) {
+  setScoreboard({ skin, showRound, anim }) {
+    if (anim !== undefined) {
+      if (!['slide', 'drop', 'none'].includes(anim)) throw new Error('알 수 없는 애니메이션: ' + anim);
+      state.scoreboard.anim = anim;
+    }
     if (skin !== undefined) {
       skin = String(skin);
       if (skin !== 'default' && !listSkins().some(k => k.id === skin)) throw new Error('스킨 폴더를 찾을 수 없습니다: ' + skin);
@@ -280,6 +286,8 @@ const handlers = {
     }
     if (showRound !== undefined) state.scoreboard.showRound = !!showRound;
   },
+  // 운영자 화면 [▶ 미리보기]: 점수판 등장 애니메이션을 한 번 다시 재생
+  scoreboardReplay() { state.scoreboard.replay = (state.scoreboard.replay || 0) + 1; },
   setTimer({ duration }) { state.timer.duration = Math.max(0, Number(duration) || 0); },
   timerStart() { startTurnTimer(); },
   timerStop() {

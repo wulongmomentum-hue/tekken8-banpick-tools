@@ -185,8 +185,13 @@ Round 2, 이영희, 박민수
 
     <div class="card">
       <h2>📊 경기 중 점수판</h2>
-      <p class="muted" style="margin:0 0 8px">게임 화면 맨 위에 선수 이름 · 점수 · 대회 이름을 띄웁니다. 이름·점수는 ③ 경기 정보를 그대로 씁니다.<br>OBS 주소: <a href="/scoreboard.html" target="_blank" id="sbUrl" style="word-break:break-all"></a></p>
+      <p class="muted" style="margin:0 0 8px">게임 화면 맨 위에 선수 이름 · 점수 · 대회 이름을 띄웁니다. 이름·점수는 ③ 경기 정보를 그대로 씁니다.<br>OBS에서 이 소스가 화면에 나타날 때(장면 전환 · 눈 아이콘) 등장 애니메이션이 재생됩니다.<br>OBS 주소: <a href="/scoreboard.html" target="_blank" id="sbUrl" style="word-break:break-all"></a></p>
       <div class="row"><label>스킨</label><select id="sbSkin" class="grow"></select><button id="sbReload" title="skins 폴더를 다시 읽기">🔄</button></div>
+      <div class="row"><label>등장</label><select id="sbAnim" class="grow">
+        <option value="slide">양옆에서 (기본)</option>
+        <option value="drop">위에서</option>
+        <option value="none">없음</option>
+      </select><button id="sbReplay" title="OBS 점수판에서 등장 애니메이션을 한 번 다시 재생">▶ 미리보기</button></div>
       <div class="row"><label></label><label style="min-width:0"><input type="checkbox" id="sbRound"> 대회 이름 칸에 라운드도 표시</label></div>
       <div id="sbInfo" class="muted"></div>
       <details style="margin-top:6px"><summary class="muted">내 PNG 스킨 넣는 법</summary>
@@ -487,6 +492,7 @@ function renderSkins(s) {
   const html = opts.map(([v, t]) => `<option value="${BP.esc(v)}"${v === cur ? ' selected' : ''}>${BP.esc(t)}</option>`).join('');
   if ($('sbSkin').innerHTML !== html) $('sbSkin').innerHTML = html;
   $('sbRound').checked = !s.scoreboard || s.scoreboard.showRound !== false;
+  $('sbAnim').value = (s.scoreboard && s.scoreboard.anim) || 'slide';
   const k = SKINS.find(x => x.id === cur);
   $('sbInfo').innerHTML = !k ? '' : k.files.map(f => {
     const st = !f.size ? (f.need ? '<span style="color:#ff7a8a">없음</span>' : '없음') : f.off ? `<span style="color:#f5c542">${f.size} (권장 ${f.guide}, 비율이 달라 늘어나 보일 수 있음)</span>` : `<span style="color:#5fd38d">${f.size} ✓</span>`;
@@ -495,6 +501,8 @@ function renderSkins(s) {
 }
 $('sbSkin').onchange = async () => { await A('setScoreboard', { skin: $('sbSkin').value }); };
 $('sbRound').onchange = async () => { await A('setScoreboard', { showRound: $('sbRound').checked }); };
+$('sbAnim').onchange = async () => { await A('setScoreboard', { anim: $('sbAnim').value }); };
+$('sbReplay').onclick = async () => { await A('scoreboardReplay'); };
 $('sbReload').onclick = async () => { await loadSkins(); BP.toast('스킨 목록을 다시 읽었습니다'); };
 BP.onState(s => renderSkins(s));
 loadSkins();

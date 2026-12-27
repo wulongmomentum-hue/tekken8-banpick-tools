@@ -105,6 +105,7 @@ Cloudflare의 무료 터널을 이용해 방송 PC에 `https://xxxx.trycloudflar
 스킨은 운영자 화면 **📊 경기 중 점수판**에서 선택. 내 PNG 스킨 넣는 법과 권장 크기: `public/skins/README.md`
 - `?skin=폴더이름` 이 장면만 다른 스킨 (`?skin=default` 기본 디자인)
 - `?round=0` 대회 이름 칸에 라운드 숨김 · `?rounds=0` 스킨의 라운드 마스크 끄기
+- 등장 애니메이션: OBS에서 소스가 나타날 때 재생. 운영자 화면 "등장"에서 선택, 장면별로 `?anim=slide`(양옆에서) · `?anim=drop`(위에서) · `?anim=0`(없음)
 
 ## 진행 순서 (기본 룰: 3판 2선승, 게임마다 밴 6회)
 1. **대진표 가져오기**: Tonamel 대회 주소를 넣고 **Tonamel에서 대진 가져오기** (아래 "Tonamel 연동" 참고)
